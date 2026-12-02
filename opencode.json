@@ -1,0 +1,57 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "read", "resource": "*.env.*", "effect": "deny" },
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
+    { "action": "read", "resource": "aux/*", "effect": "ask" },
+    { "action": "read", "resource": "*/aux/*", "effect": "ask" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "npm run lint", "effect": "allow" },
+    { "action": "shell", "resource": "npm run typecheck", "effect": "allow" },
+    { "action": "shell", "resource": "npm run build", "effect": "allow" },
+    { "action": "shell", "resource": "uv run ruff check .", "effect": "allow" },
+    { "action": "shell", "resource": "uv run python manage.py test --settings=config.test_settings", "effect": "allow" },
+    { "action": "context7_*", "resource": "*", "effect": "allow" },
+    { "action": "shadcn_*", "resource": "*", "effect": "ask" },
+    { "action": "shadcn_get_*", "resource": "*", "effect": "allow" },
+    { "action": "shadcn_search_*", "resource": "*", "effect": "allow" },
+    { "action": "shadcn_view_*", "resource": "*", "effect": "allow" },
+    { "action": "playwright_*", "resource": "*", "effect": "ask" },
+    { "action": "playwright_browser_run_code_unsafe", "resource": "*", "effect": "deny" },
+    { "action": "playwright_browser_snapshot", "resource": "*", "effect": "allow" },
+    { "action": "playwright_browser_close", "resource": "*", "effect": "allow" }
+  ],
+  "mcp": {
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
+      },
+      "shadcn": {
+        "type": "local",
+        "cwd": "frontend",
+        "protocol": "legacy",
+        "command": [
+          "npx",
+          "--yes",
+          "shadcn@4.23.1",
+          "mcp"
+        ]
+      },
+      "playwright": {
+        "type": "local",
+        "cwd": ".",
+        "protocol": "legacy",
+        "command": [
+          "npx",
+          "--yes",
+          "@playwright/mcp@0.0.86",
+          "--config",
+          ".opencode/playwright.json"
+        ]
+      }
+    }
+  }
+}

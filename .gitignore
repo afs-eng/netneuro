@@ -1,0 +1,32 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.next/
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+staticfiles/
+media/
+.ruff_cache/
+.opencode/artifacts/
+playwright-report/
+test-results/
+
+# Referências privadas; podem conter dados pessoais e clínicos.
+aux/
+
+# Logs e resultados locais.
+*.log
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Chaves privadas e certificados locais.
+*.pem
+*.key
+*.p12
+*.pfx

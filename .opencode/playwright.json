@@ -1,0 +1,24 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "isolated": true,
+    "launchOptions": {
+      "channel": "chromium",
+      "headless": true,
+      "chromiumSandbox": true
+    },
+    "contextOptions": {
+      "viewport": { "width": 1440, "height": 1000 }
+    }
+  },
+  "network": {
+    "allowedOrigins": ["http://localhost:*", "http://127.0.0.1:*"]
+  },
+  "webmcp": false,
+  "saveSession": false,
+  "allowUnrestrictedFileAccess": false,
+  "outputDir": "./artifacts/playwright",
+  "redactUrlParams": ["access_token", "token", "code", "state"],
+  "console": { "level": "error" },
+  "timeouts": { "action": 5000, "navigation": 30000 }
+}

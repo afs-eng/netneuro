@@ -1,0 +1,26 @@
+[project]
+name = "netneuro-backend"
+version = "0.1.0"
+description = "API da plataforma de psicologia NetNeuro"
+requires-python = ">=3.12"
+dependencies = [
+  "Django>=5.2.8,<5.3",
+  "djangorestframework>=3.16,<3.17",
+  "psycopg[binary]>=3.2,<4",
+  "celery[redis]>=5.6,<6",
+  "django-environ>=0.12,<0.14",
+  "gunicorn>=23,<26",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.14,<1"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/migrations/*.py" = ["E501"]
