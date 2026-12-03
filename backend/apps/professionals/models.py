@@ -56,3 +56,11 @@ class SchedulingPreferences(models.Model):
                 name="break_between_15_and_30",
             ),
         ]
+
+
+class AvailabilitySchedule(models.Model):
+    professional = models.OneToOneField(Professional, on_delete=models.CASCADE)
+    # Documento substituído integralmente pela API, após validação dos campos e sobreposições.
+    weekly = models.JSONField(default=list)
+    exceptions = models.JSONField(default=list)
+    revision = models.PositiveIntegerField(default=1, editable=False)

@@ -4,9 +4,14 @@ import { SiteHeader } from '@/components/site-header'
 import { Button } from '@/components/ui/button'
 import { getProfessional } from '@/lib/public-professionals'
 import { ReloadButton } from '@/components/reload-button'
+import { PublicAvailability } from '@/components/public-availability'
 
-export default async function ProfessionalPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProfessionalPage({ params, searchParams }: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ start?: string | string[] }>
+}) {
   const { id } = await params
+  const query = await searchParams
   const professional = await getProfessional(id)
   if (professional === 'not-found') notFound()
   return <>
@@ -26,6 +31,7 @@ export default async function ProfessionalPage({ params }: { params: Promise<{ i
         </dl>
         <h2 className="!text-2xl">Conheça a profissional</h2>
         <p className="whitespace-pre-wrap break-words !text-foreground">{professional.bio || 'A profissional ainda não adicionou uma apresentação.'}</p>
+        <PublicAvailability professionalId={professional.id} start={typeof query.start === 'string' ? query.start : undefined} />
         <aside className="mt-10 rounded-xl bg-secondary p-6">
           <h2 className="!text-xl">Sobre a consulta</h2>
           <p className="!text-foreground">Valor previsto: R$ 100. Agendamento, pagamento e videochamada ainda não estão disponíveis.</p>

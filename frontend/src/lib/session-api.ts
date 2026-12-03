@@ -1,12 +1,28 @@
 type AuthAction = 'register' | 'login' | 'logout'
 type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
   | '/api/v1/me/professional/scheduling/'
+  | '/api/v1/me/professional/availability/'
+
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
 const labels: Record<string, string> = {
   username: 'Nome de usuário', password: 'Senha', first_name: 'Nome', last_name: 'Sobrenome',
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',
   display_name: 'Nome público', bio: 'Apresentação', revision: 'Versão do perfil',
   session_duration_minutes: 'Duração do atendimento', break_minutes: 'Intervalo',
+  weekly: 'Rotina semanal', exceptions: 'Exceções', windows: 'Faixas',
+  start: 'Início', end: 'Fim', weekday: 'Dia da semana', date: 'Data',
+}
+
+function validationMessages(value: unknown, path: string[] = []): string[] {
+  if (typeof value === 'string') return [`${path.length ? `${path.join(' / ')}: ` : ''}${value}`]
+  if (Array.isArray(value)) {
+    if (value.every(item => typeof item === 'string')) return validationMessages(value.join(' '), path)
+    return value.flatMap((item, index) => validationMessages(item, [...path, `${index + 1}`]))
+  }
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([field, item]) =>
+    validationMessages(item, labels[field] ? [...path, labels[field]] : path))
+  return []
 }
 
 export async function responseError(response: Response): Promise<string> {
@@ -16,10 +32,7 @@ export async function responseError(response: Response): Promise<string> {
   try {
     const data: unknown = await response.json()
     if (data && typeof data === 'object' && !Array.isArray(data)) {
-      const messages = Object.entries(data).flatMap(([field, value]) => {
-        const text = Array.isArray(value) ? value.filter(v => typeof v === 'string').join(' ') : value
-        return typeof text === 'string' ? [`${labels[field] ? `${labels[field]}: ` : ''}${text}`] : []
-      })
+      const messages = validationMessages(data)
       if (messages.length) return messages.join(' ')
     }
   } catch { /* A falha de CSRF/proxy pode retornar HTML em vez de JSON. */ }
@@ -27,7 +40,7 @@ export async function responseError(response: Response): Promise<string> {
 }
 
 export async function requestSession(path: MutationPath, method: 'POST' | 'PATCH',
-  data: Record<string, string | number>, signal?: AbortSignal) {
+  data: Record<string, JsonValue>, signal?: AbortSignal) {
   // Novo token por operação: o Django rotaciona o CSRF depois do login.
   const csrfResponse = await fetch('/api/v1/auth/csrf/', {
     cache: 'no-store', credentials: 'same-origin', signal,

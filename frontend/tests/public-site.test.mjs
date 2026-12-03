@@ -15,6 +15,8 @@ const profiles = Array.from({ length: 21 }, (_, index) => ({
 }))
 
 let unavailable = false
+let availabilityMode = 'slots'
+let calendarHadCredentials = false
 const fixture = createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1')
   response.setHeader('Content-Type', 'application/json')
@@ -32,6 +34,21 @@ const fixture = createServer((request, response) => {
       next: page === 1 && matches.length > 20 ? 'http://127.0.0.1/unused?page=2' : null,
       previous: page > 1 ? 'http://127.0.0.1/unused?page=1' : null,
       results: matches.slice((page - 1) * 20, page * 20),
+    }))
+    return
+  }
+  const calendar = /^\/api\/v1\/professionals\/(\d+)\/availability\/$/.exec(url.pathname)
+  if (calendar && profiles.some(profile => profile.id === Number(calendar[1]))) {
+    calendarHadCredentials ||= Boolean(request.headers.cookie || request.headers.authorization)
+    if (availabilityMode === 'error') { response.writeHead(503).end('{}'); return }
+    if (availabilityMode === 'invalid') { response.end('{"days":[{"date":"invalid"}]}'); return }
+    const date = url.searchParams.get('start') || '2030-01-07'
+    response.end(JSON.stringify({
+      timezone: 'America/Sao_Paulo', start: date, end: date,
+      days: [{ date, slots: availabilityMode === 'empty' ? [] : [
+        { starts_at: `${date}T14:00:00-03:00`, ends_at: `${date}T15:00:00-03:00` },
+        { starts_at: `${date}T15:15:00-03:00`, ends_at: `${date}T16:15:00-03:00` },
+      ] }],
     }))
     return
   }
@@ -128,6 +145,42 @@ test('paciente, profissional e protótipo têm entradas distintas', async () => 
   assert.match(await html('/conta'), /Área do paciente/)
   assert.match(await html('/profissional'), /Área da psicóloga/)
   assert.match(await html('/demonstracao'), /Protótipo fictício, separado das contas reais/)
+})
+
+test('agenda pública renderiza horários no servidor com navegação por data', async () => {
+  const page = await html('/psicologas/1')
+  assert.match(page, /Agenda da profissional/)
+  assert.match(page, /Horário de Brasília/)
+  assert.match(page, /dateTime="2030-01-07T14:00:00-03:00"/i)
+  assert.match(page, /14:00/)
+  assert.match(page, /15:15/)
+  assert.match(page, /action="\/psicologas\/1#agenda"/)
+  const changed = await html('/psicologas/1?start=2030-01-14')
+  assert.match(changed, /dateTime="2030-01-14T14:00:00-03:00"/i)
+  await (await fetch(`${origin}/psicologas/1`, {
+    headers: { Cookie: 'synthetic-test-cookie=not-a-real-session' },
+  })).text()
+  assert.equal(calendarHadCredentials, false)
+})
+
+test('agenda vazia e indisponível são distintas e não usam cache antigo', async () => {
+  try {
+    availabilityMode = 'empty'
+    assert.match(await html('/psicologas/1'), /Nenhum horário livre neste período/)
+    availabilityMode = 'error'
+    const failed = await html('/psicologas/1')
+    assert.match(failed, /Psicóloga Fictícia 01/)
+    assert.match(failed, /Não foi possível carregar a agenda/)
+    assert.doesNotMatch(failed, /Nenhum horário livre neste período/)
+    availabilityMode = 'invalid'
+    assert.match(await html('/psicologas/1'), /Não foi possível carregar a agenda/)
+  } finally { availabilityMode = 'slots' }
+})
+
+test('data inválida da agenda não derruba o perfil', async () => {
+  const page = await html('/psicologas/1?start=2030-02-30')
+  assert.match(page, /Psicóloga Fictícia 01/)
+  assert.match(page, /Escolha uma data válida/)
 })
 
 test('falha da API é distinta de catálogo vazio', async () => {

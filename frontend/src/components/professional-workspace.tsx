@@ -6,6 +6,7 @@ import { ReloadButton } from '@/components/reload-button'
 import { Button } from '@/components/ui/button'
 import { ProfessionalProfileEditor } from '@/components/professional-profile-editor'
 import { ProfessionalSchedulingPreferences } from '@/components/professional-scheduling-preferences'
+import { ProfessionalAvailabilityEditor } from '@/components/professional-availability-editor'
 import type { OwnProfile } from '@/lib/professional-profile'
 
 const reviewLabels = {
@@ -80,11 +81,12 @@ export function ProfessionalWorkspace() {
           : <Button ref={editButton} type="button" variant="outline" className="mt-5 min-h-11" onClick={() => { setMessage(''); setEditing(true) }}>Editar perfil profissional</Button>}
     </section>
     <ProfessionalSchedulingPreferences suspended={profile.review_status === 'suspended'} />
+    <ProfessionalAvailabilityEditor suspended={profile.review_status === 'suspended'} />
     <section className="mt-8 border-t border-border pt-6" aria-labelledby="work-title">
       <h3 id="work-title" className="!text-lg">Seu espaço de trabalho</h3>
       <p className="text-sm !text-foreground">Esta área está sendo construída. Nenhum atendimento real pode ser realizado por aqui ainda.</p>
       <ul className="space-y-3 text-sm">
-        <li><strong>Disponibilidade e reservas</strong> — dias, horários e agendamento ainda em implantação.</li>
+        <li><strong>Reservas de consulta</strong> — confirmação e bloqueio por atendimento ainda em implantação.</li>
         <li><strong>Sala de atendimento</strong> — videochamada ainda não integrada.</li>
         <li><strong>Notas fiscais e repasses</strong> — integração financeira pendente.</li>
       </ul>

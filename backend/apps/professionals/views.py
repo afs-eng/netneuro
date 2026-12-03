@@ -3,12 +3,15 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import filters, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Professional, SchedulingPreferences
+from .availability import public_availability
+from .availability_serializers import AvailabilityRangeSerializer, AvailabilityScheduleSerializer
+from .models import AvailabilitySchedule, Professional, SchedulingPreferences
 from .serializers import (
     OwnProfessionalSerializer,
     ProfessionalUpdateSerializer,
@@ -32,6 +35,16 @@ class ProfessionalViewSet(viewsets.ReadOnlyModelViewSet):
         )
         specialty = self.request.query_params.get("specialty")
         return queryset.filter(specialty__iexact=specialty) if specialty else queryset
+
+    @action(detail=True, methods=["get"])
+    @method_decorator(never_cache)
+    def availability(self, request, pk=None):
+        profile = self.get_object()
+        query = AvailabilityRangeSerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        schedule = AvailabilitySchedule.objects.filter(professional=profile).first()
+        preferences = SchedulingPreferences.objects.filter(professional=profile).first()
+        return Response(public_availability(schedule, preferences, **query.validated_data))
 
 
 class IsProfessional(BasePermission):
@@ -85,7 +98,6 @@ class OwnSchedulingPreferencesView(APIView):
                 "session_duration_minutes": None, "break_minutes": None, "revision": 0,
             })
         return Response(SchedulingPreferencesSerializer(preferences).data)
-
     @transaction.atomic
     def patch(self, request):
         # Bloqueia também a primeira configuração, quando ainda não existe uma linha filha.
@@ -110,3 +122,42 @@ class OwnSchedulingPreferencesView(APIView):
             preferences.revision += 1
             preferences.save(update_fields=[*data, "revision"])
         return Response(SchedulingPreferencesSerializer(preferences).data)
+
+
+@method_decorator(never_cache, name="dispatch")
+class OwnAvailabilityView(APIView):
+    permission_classes = [IsAuthenticated, IsProfessional]
+
+    def get(self, request):
+        profile = get_object_or_404(Professional, user=request.user)
+        schedule = AvailabilitySchedule.objects.filter(professional=profile).first()
+        return Response(self.representation(schedule))
+
+    @staticmethod
+    def representation(schedule):
+        if schedule is None:
+            return {"revision": 0, "weekly": [], "exceptions": []}
+        return {"revision": schedule.revision, "weekly": schedule.weekly,
+                "exceptions": schedule.exceptions}
+
+    @transaction.atomic
+    def patch(self, request):
+        profile = get_object_or_404(Professional.objects.select_for_update(), user=request.user)
+        if profile.review_status == Professional.ReviewStatus.SUSPENDED:
+            raise PermissionDenied("Perfil suspenso. Solicite revisão à administração.")
+        serializer = AvailabilityScheduleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        schedule = AvailabilitySchedule.objects.filter(professional=profile).first()
+        if data.pop("revision") != (schedule.revision if schedule else 0):
+            return Response({
+                "detail": "A agenda mudou em outra sessão. Recarregue antes de salvar."
+            }, status=409)
+        if schedule is None:
+            schedule = AvailabilitySchedule.objects.create(professional=profile, **data)
+        elif schedule.weekly != data["weekly"] or schedule.exceptions != data["exceptions"]:
+            schedule.weekly = data["weekly"]
+            schedule.exceptions = data["exceptions"]
+            schedule.revision += 1
+            schedule.save(update_fields=["weekly", "exceptions", "revision"])
+        return Response(self.representation(schedule))

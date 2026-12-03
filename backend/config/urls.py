@@ -11,6 +11,7 @@ from apps.accounts.views import (
     RegisterView,
 )
 from apps.professionals.views import (
+    OwnAvailabilityView,
     OwnProfessionalView,
     OwnSchedulingPreferencesView,
     ProfessionalViewSet,
@@ -26,6 +27,8 @@ urlpatterns = [
     path("api/v1/me/professional/", OwnProfessionalView.as_view(), name="professional-self"),
     path("api/v1/me/professional/scheduling/", OwnSchedulingPreferencesView.as_view(),
          name="professional-scheduling"),
+    path("api/v1/me/professional/availability/", OwnAvailabilityView.as_view(),
+         name="professional-availability-self"),
     path("api/v1/auth/csrf/", CsrfView.as_view(), name="auth-csrf"),
     path("api/v1/auth/register/", RegisterView.as_view(), name="auth-register"),
     path("api/v1/auth/login/", LoginView.as_view(), name="auth-login"),

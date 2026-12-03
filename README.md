@@ -81,7 +81,7 @@ Acesse http://localhost:3000. O site público é voltado a pacientes e carrega a
 | Página | Finalidade |
 | --- | --- |
 | `/` | Apresentação para pacientes, busca, filtro e paginação de psicólogas publicadas |
-| `/psicologas/{id}` | Perfil público da psicóloga; ainda sem reserva de consulta |
+| `/psicologas/{id}` | Perfil público e consulta de horários livres por data; ainda sem reserva |
 | `/conta` | Cadastro/login de paciente e acesso à própria conta |
 | `/profissional` | Cadastro/login profissional, dados do próprio perfil e situação da análise |
 | `/demonstracao` | Protótipo anterior, com perfis e operações fictícias; não depende da API |
@@ -103,6 +103,8 @@ Para o login pelo frontend, configure `DJANGO_CSRF_TRUSTED_ORIGINS` no ambiente 
 | GET | `/api/v1/me/professional/` | Profissional autenticada; somente seu perfil, incluindo situação da revisão; sem cache |
 | PATCH | `/api/v1/me/professional/` | Próprio perfil, com CSRF e versão atual; alterações voltam para análise |
 | GET/PATCH | `/api/v1/me/professional/scheduling/` | Preferências da própria profissional; escrita com CSRF e versão atual |
+| GET/PATCH | `/api/v1/me/professional/availability/` | Rotina semanal e exceções da própria profissional; escrita com CSRF e versão |
+| GET | `/api/v1/professionals/{id}/availability/` | Horários calculados de profissional publicada; sem dados de pacientes |
 | GET | `/api/v1/auth/csrf/` | Público; prepara cookie e token CSRF, sem cache |
 | POST | `/api/v1/auth/register/` | Público com CSRF; cadastro de paciente ou profissional pendente |
 | POST | `/api/v1/auth/login/` | Público com CSRF; usuário/senha e cookie de sessão HttpOnly |
@@ -110,11 +112,13 @@ Para o login pelo frontend, configure `DJANGO_CSRF_TRUSTED_ORIGINS` no ambiente 
 
 A listagem suporta `?search=termo`, `?specialty=Ansiedade` (correspondência exata sem diferenciar maiúsculas) e `?page=2`. Cadastros de pacientes podem ser criados em `/conta`; profissionais, em `/profissional`; ambos também podem ser criados pelo Django Admin. Uma profissional nasce pendente; aprovação sem data de verificação do CRP é bloqueada. Essa data registra uma conferência administrativa, **não uma validação automática no conselho nem garantia permanente de CRP ativo**. Não existe integração oficial configurada.
 
-O painel profissional permite consultar e editar nome público, especialidade, abordagem e apresentação. Pacientes, inclusive com `is_staff`, não recebem acesso a esse endpoint. Alterações efetivas retiram o perfil do catálogo e o devolvem à análise; salvar sem mudanças mantém a aprovação. Perfis suspensos não podem editar. CRP e campos administrativos não são editáveis pela profissional. Agenda, sala de atendimento, documentos e financeiro ainda não estão implementados.
+O painel profissional permite consultar e editar nome público, especialidade, abordagem e apresentação. Pacientes, inclusive com `is_staff`, não recebem acesso a esse endpoint. Alterações efetivas retiram o perfil do catálogo e o devolvem à análise; salvar sem mudanças mantém a aprovação. Perfis suspensos não podem editar. CRP e campos administrativos não são editáveis pela profissional. Reservas, sala de atendimento, documentos e financeiro ainda não estão implementados.
 
 A edição exige `revision`, obtida na leitura do próprio perfil. Uma versão desatualizada retorna HTTP 409, sem sobrescrever o conteúdo mais recente. O Django Admin também recusa revisões abertas antes de outra alteração, e cada salvamento administrativo incrementa a versão. A conferência anterior do CRP é preservada na edição dos textos, mas a publicação depende de nova aprovação. Aplique a migração de versão com `uv run python manage.py migrate` dentro de `backend/` antes de usar esta entrega.
 
-Em **Preferências de agenda**, cada profissional escolhe a duração (50–60 minutos) e o intervalo (15–30 minutos), em minutos inteiros. Não há escolha automática: até salvar, os dois valores ficam não configurados (`null`, `revision: 0` na API). O PATCH exige os dois valores e a versão atual; versões antigas retornam HTTP 409. Essas preferências são privadas, independentes dos textos do perfil e não alteram a aprovação. Profissionais suspensas podem consultá-las, mas não editá-las. A migração `0003_schedulingpreferences` é aplicada pelo mesmo comando `migrate`. **Salvar preferências ainda não cria disponibilidade, reserva ou bloqueio real de horários.**
+Em **Preferências de agenda**, cada profissional escolhe a duração (50–60 minutos) e o intervalo (15–30 minutos), em minutos inteiros. Não há escolha automática: até salvar, os dois valores ficam não configurados (`null`, `revision: 0` na API). O PATCH exige os dois valores e a versão atual; versões antigas retornam HTTP 409. Essas preferências são privadas, independentes dos textos do perfil e não alteram a aprovação. Profissionais suspensas podem consultá-las, mas não editá-las.
+
+Em **Minha disponibilidade**, a profissional configura faixas semanais e exceções por data, no horário de Brasília. Uma exceção substitui a rotina daquele dia; uma exceção sem faixas bloqueia o dia inteiro. O perfil público apresenta os horários calculados, considerando consulta e intervalo inteiramente dentro das faixas. Horários passados não aparecem e alterações são refletidas na próxima consulta/recarga, sem cache persistente. **Não há reservas ou atendimentos reais registrados ainda, nem bloqueio decorrente de consulta ou pagamento.** Aplique as migrações com `uv run python manage.py migrate` em `backend/`; detalhes e limites em [`docs/availability.md`](docs/availability.md).
 
 A API usa autenticação por sessão e exige autenticação por padrão. O cadastro público aceita `username`, `password`, `first_name`, `last_name`, `email` e `role` (`patient` ou `professional`). Para profissionais, exige também `crp` no formato `06/123456`, `specialty` e `approach`; cria usuário e perfil atomicamente. O formato não verifica a existência ou regularidade do CRP. Campos administrativos e desconhecidos são rejeitados. Cadastro não inicia sessão; login utiliza **nome de usuário**, não e-mail. O e-mail ainda não é verificado nem garantido como único.
 
@@ -153,7 +157,7 @@ npm run build
 npm run test:public
 ```
 
-`test:public` exige o build anterior. Executa 6 testes HTTP/SSR do site com uma API fictícia em loopback e um processo Next.js temporário; não acessa o banco nem as contas de desenvolvimento. Valida catálogo, busca, paginação, perfil, estado vazio, indisponibilidade e separação das entradas. Não substitui testes de interação no navegador.
+`test:public` exige o build anterior. Executa 9 testes HTTP/SSR do site com uma API fictícia em loopback e um processo Next.js temporário; não acessa o banco nem as contas de desenvolvimento. Valida catálogo, busca, paginação, perfil, agenda por data, estados vazios/indisponíveis e separação das entradas. Não substitui testes de interação no navegador.
 
 Backend, dentro de `backend/`, sem precisar de PostgreSQL ou Redis:
 
@@ -184,7 +188,7 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 
 1. Completar autenticação: recuperação de senha, confirmação de e-mail, consentimentos e proteção distribuída contra abuso; permissões por vínculo quando houver atendimentos. Cadastro/login/logout inicial implementado nas duas áreas.
 2. Edição e revisão inicial dos perfis profissionais implementadas, com proteção contra sobrescrita de versões antigas. Histórico detalhado de revisões e notificações ainda pendentes.
-3. Preferências de duração e intervalo implementadas. Pendentes: disponibilidade por dia/horário, proteção dos intervalos, reserva transacional com expiração e confirmação após pagamento.
+3. Preferências, rotina semanal, exceções por data e consulta pública dos horários calculados implementadas. Pendentes: reservas transacionais, bloqueio de sobreposição incluindo intervalos, expiração e confirmação após pagamento; mudanças de disponibilidade não devem cancelar atendimentos confirmados.
 4. Pix/cartão por provedor compatível com recebimento pela plataforma e repasse mensal, webhooks idempotentes e conciliação.
 5. WhatsApp Business oficial, com consentimento e mensagens sem conteúdo clínico.
 6. Videochamada integrada e autenticada, por exemplo LiveKit, com salas privadas e tokens temporários. Provedor ainda não integrado.

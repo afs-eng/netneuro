@@ -14,6 +14,34 @@ export type ProfessionalPage = {
   results: PublicProfessional[]
 }
 
+export type PublicAvailability = {
+  timezone: 'America/Sao_Paulo'
+  start: string
+  end: string
+  days: { date: string; slots: { starts_at: string; ends_at: string }[] }[]
+}
+
+function isISODate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
+
+function isAvailability(value: unknown): value is PublicAvailability {
+  if (!value || typeof value !== 'object') return false
+  const data = value as Record<string, unknown>
+  return data.timezone === 'America/Sao_Paulo' && isISODate(data.start) && isISODate(data.end)
+    && Array.isArray(data.days) && data.days.length <= 31 && data.days.every(day => {
+      if (!day || typeof day !== 'object' || !isISODate(day.date) || !Array.isArray(day.slots)) return false
+      return day.slots.every((slot: unknown) => {
+        if (!slot || typeof slot !== 'object') return false
+        const item = slot as Record<string, unknown>
+        return [item.starts_at, item.ends_at].every(time => typeof time === 'string'
+          && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/.test(time)
+          && Number.isFinite(Date.parse(time)))
+      })
+    })
+}
+
 function isProfessional(value: unknown): value is PublicProfessional {
   if (!value || typeof value !== 'object') return false
   const data = value as Record<string, unknown>
@@ -48,5 +76,17 @@ export async function getProfessional(id: string): Promise<PublicProfessional | 
     if (!response.ok) return null
     const data: unknown = await response.json()
     return isProfessional(data) ? data : null
+  } catch { return null }
+}
+
+export async function getPublicAvailability(id: number, start?: string): Promise<PublicAvailability | 'invalid-range' | null> {
+  if (start !== undefined && !isISODate(start)) return 'invalid-range'
+  const query = new URLSearchParams(start ? { start } : {})
+  try {
+    const response = await publicRequest(`${id}/availability/?${query}`)
+    if (response.status === 400) return 'invalid-range'
+    if (!response.ok) return null
+    const data: unknown = await response.json()
+    return isAvailability(data) ? data : null
   } catch { return null }
 }

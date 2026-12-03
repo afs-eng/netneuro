@@ -65,7 +65,7 @@ export function ProfessionalSchedulingPreferences({ suspended }: { suspended: bo
       const updated: Preferences = await response.json()
       if (!controller.signal.aborted) {
         setPreferences(updated)
-        setMessage('Preferências de agenda salvas. A disponibilidade e as reservas ainda não estão liberadas.')
+        setMessage('Preferências de agenda salvas. Os horários publicados serão recalculados conforme sua disponibilidade. Reservas ainda não estão liberadas.')
       }
     } catch (error) {
       if (!controller.signal.aborted) setSaveError(error instanceof Error && !(error instanceof TypeError)
