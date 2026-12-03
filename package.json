@@ -8,6 +8,7 @@
     "build": "npm run build --workspace frontend",
     "start": "npm run start --workspace frontend",
     "typecheck": "npm run typecheck --workspace frontend",
+    "test:public": "node --test frontend/tests/public-site.test.mjs",
     "lint": "npm run lint --workspace frontend"
   }
 }

@@ -16,7 +16,7 @@ Base de uma plataforma de psicologia online: pacientes escolhem uma profissional
 frontend/
   src/app/             Rotas, layout e estilos
   src/components/ui/   Componentes shadcn/ui
-  src/components/      Protótipo navegável
+  src/components/      Site público, acesso por perfil e protótipo isolado
 backend/
   config/              Django, API e Celery
   apps/accounts/       Usuários e perfis de acesso
@@ -39,7 +39,7 @@ Requisitos: Node.js 20.9+ (recomendado 24 LTS), npm, Python 3.12+ (recomendado 3
 Na raiz do projeto:
 
 ```sh
-docker compose up -d
+docker compose up -d --wait
 ```
 
 As portas 5432 (PostgreSQL) e 6379 (Redis) são expostas somente em localhost. As credenciais do Compose são exclusivas de desenvolvimento. Se já usa essas portas, ajuste o Compose e o `.env` correspondente.
@@ -76,9 +76,21 @@ cp frontend/.env.example frontend/.env.local
 npm run dev
 ```
 
-Acesse http://localhost:3000. É possível explorar o protótipo sem iniciar a API. Use o seletor do cabeçalho para alternar entre visitante, paciente, psicóloga e administrador **fictícios**.
+Acesse http://localhost:3000. O site público é voltado a pacientes e carrega apenas profissionais aprovadas pela API. Não há seletor de papéis na página inicial.
 
-O Next.js encaminha `/api/*` para o Django, conforme `DJANGO_API_URL`. Por exemplo, http://localhost:3000/api/v1/health/. Esse proxy prepara uma origem única; não implementa login. A interface demonstrativa ainda usa dados locais e **não consome o cadastro real da API**.
+| Página | Finalidade |
+| --- | --- |
+| `/` | Apresentação para pacientes, busca, filtro e paginação de psicólogas publicadas |
+| `/psicologas/{id}` | Perfil público da psicóloga; ainda sem reserva de consulta |
+| `/conta` | Cadastro/login de paciente e acesso à própria conta |
+| `/profissional` | Cadastro/login profissional, dados do próprio perfil e situação da análise |
+| `/demonstracao` | Protótipo anterior, com perfis e operações fictícias; não depende da API |
+
+O link **Sou psicóloga** leva à área profissional. Cada formulário cadastra o perfil correspondente à sua página; não há seletor de papéis misturando as áreas. A autorização real continua no Django. Se a conta conectada pertence ao outro perfil, a interface mostra um link para a área correta, sem conceder novas permissões.
+
+O Next.js encaminha `/api/*` para o Django, conforme `DJANGO_API_URL`, preservando a barra final das rotas. Por exemplo, http://localhost:3000/api/v1/health/. As áreas de acesso usam esse proxy para autenticação por sessão. O catálogo público é renderizado no servidor, sem cookies da conta e sem cache persistente de perfis. Falhas da API e catálogo vazio têm mensagens distintas; não há substituição automática por perfis fictícios. A interface em `/demonstracao` ainda usa dados locais e **não consome o cadastro real da API**.
+
+Para o login pelo frontend, configure `DJANGO_CSRF_TRUSTED_ORIGINS` no ambiente do backend com as origens locais exatas usadas no navegador (exemplos em `backend/.env.example`). Reinicie a API após configurar. Se mudar a porta do Next.js, inclua a origem correspondente. Não use curingas nem desative CSRF. O exemplo é exclusivo de desenvolvimento; produção exige domínios HTTPS e configuração de proxy revisada.
 
 ## API inicial
 
@@ -88,14 +100,25 @@ O Next.js encaminha `/api/*` para o Django, conforme `DJANGO_API_URL`. Por exemp
 | GET | `/api/v1/professionals/` | Público; apenas aprovadas, CRP verificado e conta ativa de profissional |
 | GET | `/api/v1/professionals/{id}/` | Público, com as mesmas restrições |
 | GET | `/api/v1/me/` | Autenticado; dados básicos da própria conta |
+| GET | `/api/v1/me/professional/` | Profissional autenticada; somente seu perfil, incluindo situação da revisão; sem cache |
+| GET | `/api/v1/auth/csrf/` | Público; prepara cookie e token CSRF, sem cache |
+| POST | `/api/v1/auth/register/` | Público com CSRF; cadastro de paciente ou profissional pendente |
+| POST | `/api/v1/auth/login/` | Público com CSRF; usuário/senha e cookie de sessão HttpOnly |
+| POST | `/api/v1/auth/logout/` | Com CSRF; encerra a sessão, sem aceitar GET |
 
-A listagem suporta `?search=termo` e `?specialty=Ansiedade`. Cadastros são criados por enquanto pelo Django Admin. Uma profissional nasce pendente; aprovação sem data de verificação do CRP é bloqueada. Essa data registra uma conferência administrativa, **não uma validação automática no conselho nem garantia permanente de CRP ativo**. Não existe integração oficial configurada.
+A listagem suporta `?search=termo`, `?specialty=Ansiedade` (correspondência exata sem diferenciar maiúsculas) e `?page=2`. Cadastros de pacientes podem ser criados em `/conta`; profissionais, em `/profissional`; ambos também podem ser criados pelo Django Admin. Uma profissional nasce pendente; aprovação sem data de verificação do CRP é bloqueada. Essa data registra uma conferência administrativa, **não uma validação automática no conselho nem garantia permanente de CRP ativo**. Não existe integração oficial configurada.
 
-A API usa autenticação por sessão e exige autenticação por padrão. Não há endpoints públicos de cadastro/login, edição de papéis ou agendamento nesta etapa. O Django Admin usa as permissões nativas (`is_staff`, grupos e permissões); o campo `role` não concede poderes administrativos. Não há prontuários nesta base.
+O painel profissional inicial lê os dados e a situação real do próprio perfil. Pacientes, inclusive com `is_staff`, não recebem acesso a esse endpoint. Edição do perfil, agenda, sala de atendimento, documentos e financeiro ainda não estão implementados. O painel não apresenta consultas ou valores fictícios como se fossem reais.
+
+A API usa autenticação por sessão e exige autenticação por padrão. O cadastro público aceita `username`, `password`, `first_name`, `last_name`, `email` e `role` (`patient` ou `professional`). Para profissionais, exige também `crp` no formato `06/123456`, `specialty` e `approach`; cria usuário e perfil atomicamente. O formato não verifica a existência ou regularidade do CRP. Campos administrativos e desconhecidos são rejeitados. Cadastro não inicia sessão; login utiliza **nome de usuário**, não e-mail. O e-mail ainda não é verificado nem garantido como único.
+
+Senhas passam pelos validadores Django e são armazenadas com hash. Login inválido e conta inativa retornam a mesma mensagem. Há limites básicos por IP (10 tentativas/minuto no login e 10 cadastros/hora), usando o cache local padrão. Esses limites são por processo, não proteção distribuída contra abuso: cache compartilhado, proxy confiável e limites na borda precisam ser definidos antes de produção. `X-Forwarded-For` não é usado como identidade; atrás do proxy local, usuários podem compartilhar o mesmo limite.
+
+As respostas de autenticação e da conta não podem ser armazenadas em cache. Sessão usa cookie HttpOnly; senhas, tokens de sessão e dados da conta não são persistidos em localStorage. O CSRF é renovado antes de cada POST e rotacionado pelo Django no login. O Django Admin usa as permissões nativas (`is_staff`, grupos e permissões); o campo `role` não concede poderes administrativos. Não há prontuários, recuperação de senha, confirmação de e-mail, consentimentos versionados ou permissões por vínculo de atendimento nesta entrega.
 
 ## Interface demonstrativa
 
-O protótipo anterior foi preservado e migrado do Vite para Next.js:
+O protótipo anterior foi preservado em `/demonstracao` (não faz parte do fluxo real de paciente ou profissional):
 
 - Busca e filtro de perfis fictícios.
 - Agendamentos demonstrativos, cancelamento e conclusão simulada.
@@ -111,7 +134,7 @@ cd frontend
 npx shadcn@latest add dialog input card
 ```
 
-O protótipo interativo é carregado no navegador por depender do armazenamento local. Os metadados estão configurados com `noindex` para evitar indexação de perfis fictícios. O site público definitivo deverá renderizar os perfis reais no servidor antes de habilitar indexação.
+O protótipo interativo é carregado no navegador por depender do armazenamento local. Os metadados continuam com `noindex` durante o desenvolvimento. O catálogo e os perfis públicos já são renderizados no servidor; indexação só deverá ser habilitada após revisão de produção, sem indexar a demonstração ou áreas de conta.
 
 ## Validações
 
@@ -121,7 +144,10 @@ Frontend, a partir da raiz:
 npm run lint
 npm run typecheck
 npm run build
+npm run test:public
 ```
+
+`test:public` exige o build anterior. Executa 6 testes HTTP/SSR do site com uma API fictícia em loopback e um processo Next.js temporário; não acessa o banco nem as contas de desenvolvimento. Valida catálogo, busca, paginação, perfil, estado vazio, indisponibilidade e separação das entradas. Não substitui testes de interação no navegador.
 
 Backend, dentro de `backend/`, sem precisar de PostgreSQL ou Redis:
 
@@ -149,8 +175,8 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 
 ## Próximas entregas
 
-1. Cadastro/login, recuperação de senha, consentimentos e permissões por vínculo de atendimento.
-2. Fluxo de cadastro/revisão de profissionais e publicação dos perfis reais no site.
+1. Completar autenticação: recuperação de senha, confirmação de e-mail, consentimentos e proteção distribuída contra abuso; permissões por vínculo quando houver atendimentos. Cadastro/login/logout inicial implementado nas duas áreas.
+2. Edição e revisão dos perfis profissionais. Cadastro pendente, consulta da situação, aprovação pelo Django Admin e catálogo público já implementados.
 3. Disponibilidade, reserva transacional com expiração e confirmação após pagamento.
 4. Pix/cartão por provedor compatível com recebimento pela plataforma e repasse mensal, webhooks idempotentes e conciliação.
 5. WhatsApp Business oficial, com consentimento e mensagens sem conteúdo clínico.
@@ -158,4 +184,4 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 7. Notas fiscais em armazenamento privado, revisão e fechamento mensal.
 8. Prontuário com acesso clínico restrito, auditoria, backups, criptografia e políticas de retenção. Revisão de LGPD e das normas profissionais antes de operar.
 
-Para produção também serão necessários HTTPS, gestão de segredos, storage privado, monitoramento, revisão de segurança e implantação apropriada (não `runserver`). A configuração recusa chave de desenvolvimento em modo de produção. O proxy reverso e os cookies/CSRF do fluxo de login deverão ser configurados e testados antes de liberar sessões reais.
+Para produção também serão necessários HTTPS, gestão de segredos, storage privado, monitoramento, revisão de segurança e implantação apropriada (não `runserver`). A configuração recusa chave de desenvolvimento em modo de produção. O proxy reverso e os cookies/CSRF do fluxo de login deverão ser configurados e testados no ambiente de destino antes de liberar contas com dados reais.

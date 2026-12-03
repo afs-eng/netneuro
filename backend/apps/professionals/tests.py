@@ -67,3 +67,42 @@ class ProfessionalAPITests(APITestCase):
         })
         self.assertIn(response.status_code, (403, 405))
         self.assertEqual(Professional.objects.count(), 0)
+
+    def test_own_profile_requires_professional_session(self):
+        url = reverse("professional-self")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        patient = get_user_model().objects.create_user(username="patient", is_staff=True)
+        self.client.force_authenticate(patient)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_own_profile_includes_pending_status_but_only_own_data(self):
+        own = self.create_professional()
+        other = self.create_professional()
+        self.client.force_authenticate(own.user)
+        response = self.client.get(reverse("professional-self"), {"id": other.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["id"], own.pk)
+        self.assertEqual(response.data["review_status"], "pending")
+        self.assertIsNone(response.data["crp_verified_at"])
+        self.assertNotIn("email", response.data)
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_own_profile_is_read_only(self):
+        own = self.create_professional()
+        self.client.force_authenticate(own.user)
+        response = self.client.patch(reverse("professional-self"), {"review_status": "approved"})
+        self.assertEqual(response.status_code, 405)
+        own.refresh_from_db()
+        self.assertEqual(own.review_status, "pending")
+
+    def test_professional_without_profile_gets_not_found(self):
+        user = get_user_model().objects.create_user(username="without-profile", role="professional")
+        self.client.force_authenticate(user)
+        self.assertEqual(self.client.get(reverse("professional-self")).status_code, 404)
+
+    def test_inactive_professional_cannot_read_own_profile(self):
+        own = self.create_professional()
+        own.user.is_active = False
+        own.user.save()
+        self.client.force_login(own.user)
+        self.assertEqual(self.client.get(reverse("professional-self")).status_code, 403)

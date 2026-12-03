@@ -3,7 +3,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'NetNeuro · Psicologia online',
-  description: 'Encontre uma psicóloga e agende seu atendimento online. Protótipo demonstrativo da plataforma NetNeuro.',
+  description: 'Conheça as psicólogas da NetNeuro, suas especialidades e abordagens. Psicologia online em desenvolvimento.',
   robots: { index: false, follow: false },
 }
 

@@ -70,6 +70,9 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    "DEFAULT_THROTTLE_RATES": {"login": "10/minute", "registration": "10/hour"},
+    # Não confie em X-Forwarded-For enviado pelo cliente. Revisar com o proxy de produção.
+    "NUM_PROXIES": 0,
 }
 
 SESSION_COOKIE_HTTPONLY = True
