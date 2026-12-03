@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { ProfessionalWorkspace } from '@/components/professional-workspace'
+import { requestSession, responseError } from '@/lib/session-api'
 
 type Account = {
   id: number
@@ -16,35 +17,6 @@ type Account = {
 const labels: Record<string, string> = {
   username: 'Nome de usuário', password: 'Senha', first_name: 'Nome', last_name: 'Sobrenome',
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',
-}
-
-async function responseError(response: Response): Promise<string> {
-  if (response.status === 429) return 'Muitas tentativas. Aguarde antes de tentar novamente.'
-  if (response.status === 403) return 'A sessão de segurança expirou ou a origem não foi autorizada. Recarregue a página.'
-  if (response.status >= 500) return 'A API está indisponível. Tente novamente mais tarde.'
-  try {
-    const data: unknown = await response.json()
-    if (data && typeof data === 'object' && !Array.isArray(data)) {
-      const messages = Object.entries(data).flatMap(([field, value]) => {
-        const text = Array.isArray(value) ? value.filter(v => typeof v === 'string').join(' ') : value
-        return typeof text === 'string' ? [`${labels[field] ? `${labels[field]}: ` : ''}${text}`] : []
-      })
-      if (messages.length) return messages.join(' ')
-    }
-  } catch { /* A falha de CSRF/proxy pode retornar HTML em vez de JSON. */ }
-  return 'Não foi possível concluir. Confira os dados e tente novamente.'
-}
-
-async function submitAuth(action: string, data: Record<string, string>) {
-  // Novo token por operação: o Django rotaciona o CSRF depois do login.
-  const csrfResponse = await fetch('/api/v1/auth/csrf/', { cache: 'no-store', credentials: 'same-origin' })
-  if (!csrfResponse.ok) throw new Error(await responseError(csrfResponse))
-  const csrf: { csrfToken: string } = await csrfResponse.json()
-  return fetch(`/api/v1/auth/${action}/`, {
-    method: 'POST', cache: 'no-store', credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf.csrfToken },
-    body: JSON.stringify(data),
-  })
 }
 
 export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' | 'professional' }) {
@@ -78,7 +50,7 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
     setError('')
     setMessage('')
     try {
-      const response = await submitAuth(register ? 'register' : 'login', data)
+      const response = await requestSession(register ? '/api/v1/auth/register/' : '/api/v1/auth/login/', 'POST', data)
       if (!response.ok) throw new Error(await responseError(response))
       if (register) {
         form.reset()
@@ -98,7 +70,7 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
     setError('')
     setMessage('')
     try {
-      const response = await submitAuth('logout', {})
+      const response = await requestSession('/api/v1/auth/logout/', 'POST', {})
       if (!response.ok) throw new Error(await responseError(response))
       setAccount(null)
       setMessage('Você saiu da conta.')

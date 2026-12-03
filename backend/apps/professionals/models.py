@@ -19,6 +19,7 @@ class Professional(models.Model):
     )
     crp_verified_at = models.DateTimeField("CRP ativo verificado em", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    revision = models.PositiveIntegerField("versão do perfil", default=1, editable=False)
 
     class Meta:
         verbose_name = "profissional"
@@ -34,3 +35,24 @@ class Professional(models.Model):
 
     def __str__(self):
         return self.display_name
+
+
+class SchedulingPreferences(models.Model):
+    professional = models.OneToOneField(Professional, on_delete=models.CASCADE)
+    session_duration_minutes = models.PositiveSmallIntegerField("duração do atendimento (minutos)")
+    break_minutes = models.PositiveSmallIntegerField("intervalo entre atendimentos (minutos)")
+    revision = models.PositiveIntegerField(default=1, editable=False)
+
+    class Meta:
+        verbose_name = "preferências de agenda"
+        verbose_name_plural = "preferências de agenda"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(session_duration_minutes__range=(50, 60)),
+                name="session_duration_between_50_and_60",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(break_minutes__range=(15, 30)),
+                name="break_between_15_and_30",
+            ),
+        ]

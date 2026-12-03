@@ -101,6 +101,8 @@ Para o login pelo frontend, configure `DJANGO_CSRF_TRUSTED_ORIGINS` no ambiente 
 | GET | `/api/v1/professionals/{id}/` | Público, com as mesmas restrições |
 | GET | `/api/v1/me/` | Autenticado; dados básicos da própria conta |
 | GET | `/api/v1/me/professional/` | Profissional autenticada; somente seu perfil, incluindo situação da revisão; sem cache |
+| PATCH | `/api/v1/me/professional/` | Próprio perfil, com CSRF e versão atual; alterações voltam para análise |
+| GET/PATCH | `/api/v1/me/professional/scheduling/` | Preferências da própria profissional; escrita com CSRF e versão atual |
 | GET | `/api/v1/auth/csrf/` | Público; prepara cookie e token CSRF, sem cache |
 | POST | `/api/v1/auth/register/` | Público com CSRF; cadastro de paciente ou profissional pendente |
 | POST | `/api/v1/auth/login/` | Público com CSRF; usuário/senha e cookie de sessão HttpOnly |
@@ -108,7 +110,11 @@ Para o login pelo frontend, configure `DJANGO_CSRF_TRUSTED_ORIGINS` no ambiente 
 
 A listagem suporta `?search=termo`, `?specialty=Ansiedade` (correspondência exata sem diferenciar maiúsculas) e `?page=2`. Cadastros de pacientes podem ser criados em `/conta`; profissionais, em `/profissional`; ambos também podem ser criados pelo Django Admin. Uma profissional nasce pendente; aprovação sem data de verificação do CRP é bloqueada. Essa data registra uma conferência administrativa, **não uma validação automática no conselho nem garantia permanente de CRP ativo**. Não existe integração oficial configurada.
 
-O painel profissional inicial lê os dados e a situação real do próprio perfil. Pacientes, inclusive com `is_staff`, não recebem acesso a esse endpoint. Edição do perfil, agenda, sala de atendimento, documentos e financeiro ainda não estão implementados. O painel não apresenta consultas ou valores fictícios como se fossem reais.
+O painel profissional permite consultar e editar nome público, especialidade, abordagem e apresentação. Pacientes, inclusive com `is_staff`, não recebem acesso a esse endpoint. Alterações efetivas retiram o perfil do catálogo e o devolvem à análise; salvar sem mudanças mantém a aprovação. Perfis suspensos não podem editar. CRP e campos administrativos não são editáveis pela profissional. Agenda, sala de atendimento, documentos e financeiro ainda não estão implementados.
+
+A edição exige `revision`, obtida na leitura do próprio perfil. Uma versão desatualizada retorna HTTP 409, sem sobrescrever o conteúdo mais recente. O Django Admin também recusa revisões abertas antes de outra alteração, e cada salvamento administrativo incrementa a versão. A conferência anterior do CRP é preservada na edição dos textos, mas a publicação depende de nova aprovação. Aplique a migração de versão com `uv run python manage.py migrate` dentro de `backend/` antes de usar esta entrega.
+
+Em **Preferências de agenda**, cada profissional escolhe a duração (50–60 minutos) e o intervalo (15–30 minutos), em minutos inteiros. Não há escolha automática: até salvar, os dois valores ficam não configurados (`null`, `revision: 0` na API). O PATCH exige os dois valores e a versão atual; versões antigas retornam HTTP 409. Essas preferências são privadas, independentes dos textos do perfil e não alteram a aprovação. Profissionais suspensas podem consultá-las, mas não editá-las. A migração `0003_schedulingpreferences` é aplicada pelo mesmo comando `migrate`. **Salvar preferências ainda não cria disponibilidade, reserva ou bloqueio real de horários.**
 
 A API usa autenticação por sessão e exige autenticação por padrão. O cadastro público aceita `username`, `password`, `first_name`, `last_name`, `email` e `role` (`patient` ou `professional`). Para profissionais, exige também `crp` no formato `06/123456`, `specialty` e `approach`; cria usuário e perfil atomicamente. O formato não verifica a existência ou regularidade do CRP. Campos administrativos e desconhecidos são rejeitados. Cadastro não inicia sessão; login utiliza **nome de usuário**, não e-mail. O e-mail ainda não é verificado nem garantido como único.
 
@@ -168,6 +174,7 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 ## Regras comerciais registradas
 
 - Consulta inicial: **R$ 100**.
+- Cada profissional escolhe a duração de **50 a 60 minutos** e o intervalo de **15 a 30 minutos**. Na futura reserva, o intervalo deverá ser protegido contra novos agendamentos; essa proteção ainda não está implementada.
 - Profissional: **R$ 40 por atendimento concluído**.
 - Plataforma: **R$ 60 antes de taxas e impostos**.
 - Plataforma recebe o pagamento; repasse **mensal no dia 5**, mediante nota fiscal aprovada, com envio solicitado até o dia 20.
@@ -176,8 +183,8 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 ## Próximas entregas
 
 1. Completar autenticação: recuperação de senha, confirmação de e-mail, consentimentos e proteção distribuída contra abuso; permissões por vínculo quando houver atendimentos. Cadastro/login/logout inicial implementado nas duas áreas.
-2. Edição e revisão dos perfis profissionais. Cadastro pendente, consulta da situação, aprovação pelo Django Admin e catálogo público já implementados.
-3. Disponibilidade, reserva transacional com expiração e confirmação após pagamento.
+2. Edição e revisão inicial dos perfis profissionais implementadas, com proteção contra sobrescrita de versões antigas. Histórico detalhado de revisões e notificações ainda pendentes.
+3. Preferências de duração e intervalo implementadas. Pendentes: disponibilidade por dia/horário, proteção dos intervalos, reserva transacional com expiração e confirmação após pagamento.
 4. Pix/cartão por provedor compatível com recebimento pela plataforma e repasse mensal, webhooks idempotentes e conciliação.
 5. WhatsApp Business oficial, com consentimento e mensagens sem conteúdo clínico.
 6. Videochamada integrada e autenticada, por exemplo LiveKit, com salas privadas e tokens temporários. Provedor ainda não integrado.
