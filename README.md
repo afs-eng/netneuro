@@ -80,17 +80,20 @@ Acesse http://localhost:3000. O site público é voltado a pacientes e carrega a
 
 | Página | Finalidade |
 | --- | --- |
-| `/` | Apresentação para pacientes, busca, filtro e paginação de psicólogas publicadas |
-| `/psicologas/{id}` | Perfil público e consulta de horários livres por data; ainda sem reserva |
+| `/` | Apresentação para pacientes, busca e temas; composição roxo/lavanda baseada no modelo V5 |
+| `/psicologas` | Catálogo de psicólogas publicadas, filtros, paginação e agenda mensal ao lado de cada perfil |
+| `/psicologas/{id}` | Perfil público, calendário mensal e consulta por data; ainda sem reserva |
 | `/conta` | Cadastro/login de paciente e acesso à própria conta |
 | `/profissional` | Cadastro/login profissional, dados do próprio perfil e situação da análise |
 | `/demonstracao` | Protótipo anterior, com perfis e operações fictícias; não depende da API |
 
 O link **Sou psicóloga** leva à área profissional. Cada formulário cadastra o perfil correspondente à sua página; não há seletor de papéis misturando as áreas. A autorização real continua no Django. Se a conta conectada pertence ao outro perfil, a interface mostra um link para a área correta, sem conceder novas permissões.
 
+A interface pública segue a composição do modelo V5, com ilustrações locais em vez das fotografias externas do modelo. Nomes, CRPs, biografias e horários vêm exclusivamente da API; não foram copiados os perfis demonstrativos. Links antigos com filtros na raiz continuam funcionando. Detalhes e limites da revisão visual em [`docs/interface.md`](docs/interface.md).
+
 O Next.js encaminha `/api/*` para o Django, conforme `DJANGO_API_URL`, preservando a barra final das rotas. Por exemplo, http://localhost:3000/api/v1/health/. As áreas de acesso usam esse proxy para autenticação por sessão. O catálogo público é renderizado no servidor, sem cookies da conta e sem cache persistente de perfis. Falhas da API e catálogo vazio têm mensagens distintas; não há substituição automática por perfis fictícios. A interface em `/demonstracao` ainda usa dados locais e **não consome o cadastro real da API**.
 
-Para o login pelo frontend, configure `DJANGO_CSRF_TRUSTED_ORIGINS` no ambiente do backend com as origens locais exatas usadas no navegador (exemplos em `backend/.env.example`). Reinicie a API após configurar. Se mudar a porta do Next.js, inclua a origem correspondente. Não use curingas nem desative CSRF. O exemplo é exclusivo de desenvolvimento; produção exige domínios HTTPS e configuração de proxy revisada.
+Para cadastro/login pelo frontend, o backend confia em `http://localhost:3000` e `http://127.0.0.1:3000` por padrão **somente com `DJANGO_DEBUG=true` e sem `DJANGO_CSRF_TRUSTED_ORIGINS` definida**. Uma configuração explícita, inclusive vazia, substitui esse padrão. Se mudar a porta do Next.js, configure a origem exata conforme `backend/.env.example` e reinicie a API. Não use curingas nem desative CSRF. Produção não recebe essas origens por padrão: exige origens HTTPS explícitas e configuração de proxy revisada.
 
 ## API inicial
 
@@ -157,7 +160,7 @@ npm run build
 npm run test:public
 ```
 
-`test:public` exige o build anterior. Executa 9 testes HTTP/SSR do site com uma API fictícia em loopback e um processo Next.js temporário; não acessa o banco nem as contas de desenvolvimento. Valida catálogo, busca, paginação, perfil, agenda por data, estados vazios/indisponíveis e separação das entradas. Não substitui testes de interação no navegador.
+`test:public` exige o build anterior. Executa 11 testes HTTP/SSR do site com uma API fictícia em loopback e um processo Next.js temporário; não acessa o banco nem as contas de desenvolvimento. Valida catálogo, busca, paginação, perfil, calendário mensal e consulta por data, estados vazios/indisponíveis, navegação acessível e separação das entradas. Não substitui testes de interação no navegador. A direção visual e os limites da revisão estão em [`docs/interface.md`](docs/interface.md).
 
 Backend, dentro de `backend/`, sem precisar de PostgreSQL ou Redis:
 

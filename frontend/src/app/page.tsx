@@ -1,106 +1,69 @@
 import Link from 'next/link'
-import { ArrowRight, Check, HeartHandshake } from 'lucide-react'
+import Image from 'next/image'
+import { ArrowRight, Check, Heart, HeartHandshake, MessageCircle, Sparkles, Clock3, Leaf, ChevronDown } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
+import { SiteFooter } from '@/components/site-footer'
 import { Button } from '@/components/ui/button'
-import { listProfessionals } from '@/lib/public-professionals'
-import { ReloadButton } from '@/components/reload-button'
+import { ProfessionalSearch } from '@/components/professional-search'
+import { PublicDirectory } from '@/components/public-directory'
+import { publicTopics } from '@/lib/public-topics'
+
+const topicIcons = [HeartHandshake, MessageCircle, Heart, Sparkles, Leaf, Clock3]
 
 export default async function HomePage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const params = await searchParams
-  const search = typeof params.search === 'string' ? params.search.slice(0, 200) : ''
-  const specialty = typeof params.specialty === 'string' ? params.specialty.slice(0, 120) : ''
-  const page = typeof params.page === 'string' && /^[1-9]\d{0,4}$/.test(params.page) ? Number(params.page) : 1
-  const query = new URLSearchParams({ search, specialty, page: String(page) })
-  const catalog = await listProfessionals(query)
-  function pageLink(number: number) {
-    return `/?${new URLSearchParams({ search, specialty, page: String(number) })}#psicologas`
+  // Preserva links antigos de busca sem misturar o catálogo com a apresentação.
+  if (['search', 'specialty', 'page'].some(key => params[key] !== undefined)) {
+    return <><SiteHeader /><main id="main-content" tabIndex={-1}><PublicDirectory params={params} path="/" /></main><SiteFooter /></>
   }
-
-  return (
-    <>
-      <SiteHeader />
-      <main>
-        <section className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:py-20 md:grid-cols-[1.5fr_1fr] md:items-center" aria-labelledby="welcome-title">
+  return <>
+    <SiteHeader />
+    <main id="main-content" tabIndex={-1}>
+      <section aria-labelledby="welcome-title" className="overflow-hidden bg-[#f5f0fa]">
+        <div className="site-wrap grid items-center gap-8 py-10 md:min-h-[530px] md:grid-cols-[1.02fr_1fr] md:gap-14 md:py-12">
           <div>
-            <span className="text-sm font-semibold uppercase tracking-widest text-primary">Psicologia online</span>
-            <h1 id="welcome-title" className="mt-4 max-w-2xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">Um espaço de escuta.<br />Uma escolha sua.</h1>
-            <p className="mt-5 max-w-xl text-lg !text-foreground">Conheça as psicólogas da NetNeuro, suas especialidades e abordagens. Encontre uma profissional com quem você se identifique.</p>
-            <Button asChild size="lg"><Link href="#psicologas">Encontrar minha psicóloga <ArrowRight aria-hidden="true" /></Link></Button>
+            <p className="eyebrow">Psicologia online</p>
+            <h1 id="welcome-title" className="my-6 text-[44px] font-extrabold leading-[1.06] tracking-[-2px] sm:text-6xl lg:text-[58px] lg:tracking-[-2.6px]">Viver bem começa<br />por <span className="text-primary">cuidar de si.</span></h1>
+            <p className="max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">Encontre uma psicóloga que entende o seu momento. Um espaço de escuta, acolhimento e cuidado, onde quer que você esteja.</p>
+            <div className="mt-7 flex flex-wrap items-center gap-5"><Button asChild size="lg"><Link href="/psicologas">Encontrar minha psicóloga <ArrowRight aria-hidden="true" /></Link></Button><Link href="#como" className="inline-flex min-h-11 items-center text-sm font-bold text-primary">Como funciona</Link></div>
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground"><span className="flex items-center gap-2"><Check aria-hidden="true" className="size-4 text-primary" />Escolha com autonomia</span><span className="flex items-center gap-2"><Check aria-hidden="true" className="size-4 text-primary" />Perfis revisados pela administração</span></div>
           </div>
-          <aside className="rounded-2xl bg-secondary p-7 sm:p-9" aria-label="Sobre o atendimento">
-            <HeartHandshake className="mb-5 size-9 text-primary" aria-hidden="true" />
-            <h2 className="!text-2xl !tracking-tight">Cuidado com transparência</h2>
-            <ul className="space-y-4 text-sm leading-relaxed">
-              <li className="flex gap-3"><Check className="size-5 shrink-0 text-primary" aria-hidden="true" />Perfis publicados após revisão administrativa.</li>
-              <li className="flex gap-3"><Check className="size-5 shrink-0 text-primary" aria-hidden="true" />Especialidade e abordagem para orientar sua escolha.</li>
-            </ul>
-            <p className="mt-6 text-sm !text-foreground">Consulta prevista: <strong>R$ 100</strong>. Agendamento, pagamento e videochamada ainda estão em implantação.</p>
-          </aside>
-        </section>
-
-        <section id="psicologas" className="scroll-mt-6 border-y border-border bg-white" aria-labelledby="catalog-title">
-          <div className="mx-auto max-w-6xl px-6 py-12">
-            <h2 id="catalog-title" className="!text-3xl !tracking-tight">Encontre sua psicóloga</h2>
-            <p className="!text-foreground">Explore os perfis aprovados. Você não precisa criar uma conta para conhecê-los.</p>
-            <form key={`${search}:${specialty}`} action="/#psicologas" method="get" className="my-8 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-              <label htmlFor="search" className="text-sm font-medium">Nome ou abordagem
-                <input id="search" name="search" type="search" maxLength={200} defaultValue={search} placeholder="O que você procura?" className="mt-2 block min-h-11 w-full" />
-              </label>
-              <label htmlFor="specialty" className="text-sm font-medium">Especialidade
-                <input id="specialty" name="specialty" maxLength={120} defaultValue={specialty} placeholder="Ex.: Ansiedade" className="mt-2 block min-h-11 w-full" />
-              </label>
-              <Button type="submit" className="min-h-11">Buscar psicólogas</Button>
-            </form>
-            {(search || specialty || page > 1) && <Link href="/#psicologas" className="mb-6 inline-flex min-h-11 items-center text-sm font-semibold underline">Limpar filtros e paginação</Link>}
-            {catalog === null ? (
-              <div role="status" className="rounded-lg border border-border p-6">
-                <h3>Não foi possível carregar o catálogo.</h3>
-                <p className="!text-foreground">O serviço pode estar indisponível ou a página solicitada não existe. Nenhum perfil demonstrativo foi usado como substituto.</p>
-                <ReloadButton />
-              </div>
-            ) : catalog.results.length === 0 ? (
-              <div className="rounded-lg bg-secondary p-6" role="status">
-                <h3>{search || specialty ? 'Nenhuma profissional encontrada com esses filtros.' : 'Ainda não há psicólogas publicadas.'}</h3>
-                <p className="!text-foreground">Os perfis aparecem aqui após aprovação administrativa. Cadastro e login não publicam um perfil automaticamente.</p>
-                <Link href="/#psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Ver catálogo sem filtros</Link>
-              </div>
-            ) : (
-              <>
-                <p className="text-sm !text-foreground">{catalog.count} {catalog.count === 1 ? 'profissional encontrada' : 'profissionais encontradas'}</p>
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {catalog.results.map(professional => (
-                    <article key={professional.id} className="flex flex-col rounded-xl border border-border p-6">
-                      <span className="mb-5 grid size-12 place-items-center rounded-full bg-secondary text-xl font-semibold text-primary" aria-hidden="true">{professional.display_name.slice(0, 1)}</span>
-                      <h3 className="!text-xl break-words">{professional.display_name}</h3>
-                      <p className="text-sm !text-foreground">CRP {professional.crp}</p>
-                      <p className="!text-foreground"><strong>{professional.specialty}</strong><br />{professional.approach}</p>
-                      <p className="mb-6 line-clamp-3 break-words text-sm !text-foreground">{professional.bio || 'Conheça a especialidade e a abordagem desta profissional.'}</p>
-                      <Button asChild variant="outline" className="mt-auto min-h-11"><Link href={`/psicologas/${professional.id}`}>Conhecer psicóloga<span className="sr-only">: {professional.display_name}</span></Link></Button>
-                    </article>
-                  ))}
-                </div>
-                <nav aria-label="Paginação de psicólogas" className="mt-8 flex flex-wrap items-center !gap-6 text-sm">
-                  {catalog.previous && page > 1 && <Link className="inline-flex min-h-11 items-center underline" href={pageLink(page - 1)}>Página anterior</Link>}
-                  <span>Página {page}</span>
-                  {catalog.next && <Link className="inline-flex min-h-11 items-center underline" href={pageLink(page + 1)}>Próxima página</Link>}
-                </nav>
-              </>
-            )}
+          <div className="relative mb-2 md:mb-0">
+            <div className="hero-scene"><Image src="/images/cuidado-online.svg" alt="Ilustração de uma pessoa conversando pelo notebook em um ambiente acolhedor" width={640} height={520} preload className="h-auto w-full" /></div>
+            <div className="absolute bottom-5 left-3 flex max-w-[calc(100%-24px)] items-center gap-3 rounded-xl bg-white p-4 shadow-lg md:-left-6 md:px-6"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Heart aria-hidden="true" className="size-5" /></span><div><p className="text-sm font-bold">No seu tempo, do seu jeito.</p><p className="mt-1 text-xs text-muted-foreground">Cuidado que cabe na sua rotina.</p></div></div>
           </div>
-        </section>
-        <section className="mx-auto max-w-6xl px-6 py-12" aria-labelledby="steps-title">
-          <h2 id="steps-title" className="!text-2xl">Uma escolha com informação</h2>
-          <ol className="grid list-inside list-decimal gap-6 text-base leading-relaxed md:grid-cols-3">
-            <li>Explore as especialidades.</li><li>Conheça o perfil da profissional.</li><li>Crie sua conta para a próxima etapa.</li>
-          </ol>
-          <p className="mt-6 text-sm !text-foreground">Criar conta ainda não reserva uma consulta. Plataforma em desenvolvimento: use apenas dados fictícios nos testes.</p>
-        </section>
-      </main>
-      <footer className="border-t border-border px-6 py-6 text-center text-sm">
-        NetNeuro · Psicologia online <span aria-hidden="true">|</span> <Link href="/profissional" className="inline-flex min-h-11 items-center underline">Acesso profissional</Link>
-      </footer>
-    </>
-  )
+        </div>
+      </section>
+      <section aria-label="Encontre sua especialista" className="border-b border-border py-6"><div className="site-wrap"><ProfessionalSearch search="" specialty="" /></div></section>
+      <section className="site-wrap py-12 sm:py-16" aria-labelledby="topics-title">
+        <h2 id="topics-title" className="section-title">O que você gostaria de cuidar hoje?</h2><p className="mb-7 mt-3 text-muted-foreground">Explore os temas e conheça profissionais que podem acompanhar você.</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{publicTopics.map((topic, index) => {
+          const Icon = topicIcons[index]
+          return <Link key={topic} className="topic-link" href={`/psicologas?${new URLSearchParams({ specialty: topic })}#psicologas`}><Icon aria-hidden="true" className="size-7 text-primary" />{topic}</Link>
+        })}</div>
+      </section>
+      <section id="como" aria-labelledby="steps-title" className="site-wrap grid items-center gap-8 py-10 md:grid-cols-[1fr_1.15fr] md:gap-16 md:py-14">
+        <Image src="/images/escuta.svg" alt="Ilustração de um espaço de escuta com duas pessoas conversando" width={600} height={460} className="h-auto w-full rounded-2xl bg-[#f6e4d9]" />
+        <div><p className="eyebrow">Simples e próximo</p><h2 id="steps-title" className="section-title mt-4">O primeiro passo pode ser mais simples do que você imagina.</h2><ol className="mt-7 space-y-6">
+          {[
+            ['Encontre sua psicóloga', 'Conheça perfis, abordagens e especialidades para escolher com tranquilidade.'],
+            ['Consulte os horários', 'Veja as opções informadas na agenda e encontre o melhor momento para você.'],
+            ['Prepare o próximo passo', 'Crie sua conta. A reserva e o atendimento online ainda estão em implantação.'],
+          ].map(([title, description], index) => <li key={title} className="flex gap-4"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary font-bold text-primary">{index + 1}</span><div><h3 className="text-lg font-bold">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{description}</p></div></li>)}
+        </ol></div>
+      </section>
+      <section aria-labelledby="join-title" className="site-wrap py-8"><div className="flex flex-col items-start justify-between gap-6 rounded-[18px] bg-[#ece5f8] p-7 sm:p-10 md:flex-row md:items-center"><div><h2 id="join-title" className="text-3xl font-bold tracking-tight">Você é psicóloga?</h2><p className="mt-3 text-muted-foreground">Conheça a proposta da NetNeuro e faça parte de uma rede de cuidado.</p></div><Button asChild size="lg"><Link href="/profissional">Conhecer a área profissional <ArrowRight aria-hidden="true" /></Link></Button></div></section>
+      <section id="duvidas" aria-labelledby="faq-title" className="site-wrap py-12 sm:py-16"><div className="mx-auto max-w-3xl"><h2 id="faq-title" className="section-title mb-5">Perguntas frequentes</h2>
+        {[
+          ['Preciso criar conta para ver as psicólogas?', 'Não. Você pode explorar os perfis publicados e consultar os horários sem cadastro.'],
+          ['Como os perfis são publicados?', 'A psicóloga faz o cadastro inicial. A administração revisa os dados e registra a conferência manual do CRP antes de aprovar a publicação. Não há consulta automática ao conselho.'],
+          ['Já posso agendar e pagar uma consulta?', 'Ainda não. A agenda é informativa nesta etapa. Agendamento, pagamento e videochamada ainda não estão disponíveis.'],
+        ].map(([question, answer]) => <details key={question} className="group border-b border-border"><summary className="flex min-h-16 list-none items-center justify-between gap-4 py-5 text-sm font-semibold [&::-webkit-details-marker]:hidden">{question}<ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" /></summary><p className="pb-5 pr-6 text-sm text-muted-foreground">{answer}</p></details>)}
+        <p className="development-note mt-7">Ambiente em desenvolvimento. Use apenas dados fictícios nos testes. Nenhuma reserva ou cobrança é realizada.</p>
+      </div></section>
+    </main>
+    <SiteFooter />
+  </>
 }

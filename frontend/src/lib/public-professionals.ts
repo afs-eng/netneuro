@@ -26,7 +26,7 @@ function isISODate(value: unknown): value is string {
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
 }
 
-function isAvailability(value: unknown): value is PublicAvailability {
+export function isPublicAvailability(value: unknown): value is PublicAvailability {
   if (!value || typeof value !== 'object') return false
   const data = value as Record<string, unknown>
   return data.timezone === 'America/Sao_Paulo' && isISODate(data.start) && isISODate(data.end)
@@ -79,14 +79,15 @@ export async function getProfessional(id: string): Promise<PublicProfessional | 
   } catch { return null }
 }
 
-export async function getPublicAvailability(id: number, start?: string): Promise<PublicAvailability | 'invalid-range' | null> {
+export async function getPublicAvailability(id: number, start?: string, end?: string): Promise<PublicAvailability | 'invalid-range' | null> {
   if (start !== undefined && !isISODate(start)) return 'invalid-range'
   const query = new URLSearchParams(start ? { start } : {})
+  if (end) query.set('end', end)
   try {
     const response = await publicRequest(`${id}/availability/?${query}`)
     if (response.status === 400) return 'invalid-range'
     if (!response.ok) return null
     const data: unknown = await response.json()
-    return isAvailability(data) ? data : null
+    return isPublicAvailability(data) ? data : null
   } catch { return null }
 }

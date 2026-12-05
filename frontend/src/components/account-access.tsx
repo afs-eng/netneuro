@@ -89,7 +89,7 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
   }
 
   return (
-    <section className="mt-6 rounded-xl border border-border bg-white p-6" aria-label="Acesso à conta" aria-busy={busy || loading}>
+    <section className="mt-7 rounded-2xl border border-border bg-white p-5 shadow-sm sm:p-8" aria-label="Acesso à conta" aria-busy={busy || loading}>
       <div id="account-feedback">
         {error && <p role="alert" className="!text-destructive">{error}</p>}
         {message && <p role="status" className="!text-foreground">{message}</p>}
@@ -107,7 +107,7 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
             </Link>
           </div> : audience === 'patient' ? <div className="mb-4">
             <p className="!text-foreground">Sua conta de paciente está ativa. Explore o catálogo para conhecer as profissionais.</p>
-            <Link href="/#psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Encontrar minha psicóloga</Link>
+            <Link href="/psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Encontrar minha psicóloga</Link>
             <p className="text-sm !text-foreground">Agendamento e histórico de consultas ainda estão em implantação. Não há consultas reais nesta área.</p>
           </div> : null}
           <Button className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button>
@@ -115,7 +115,7 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
         </>
       ) : (
         <>
-          <h2 className="!text-xl">{register ? 'Criar conta' : 'Entrar'}</h2>
+          <h2 className="mb-6 text-xl font-semibold tracking-tight">{register ? 'Criar conta' : 'Entrar'}</h2>
           <form onSubmit={submit} className="space-y-4" key={register ? 'register' : 'login'}>
             <fieldset disabled={busy} className="space-y-4">
               <legend className="sr-only">{register ? 'Dados para cadastro' : 'Dados de acesso'}</legend>

@@ -58,16 +58,21 @@ export function ProfessionalWorkspace() {
   if (!profile) return <p role="status" className="mt-6 !text-foreground">Carregando seu perfil profissional…</p>
 
   return <div className="mt-8 border-t border-border pt-6">
-    <section aria-labelledby="review-title">
+    <nav aria-label="Seções da área profissional" className="mb-7 flex flex-wrap gap-2 border-b border-border pb-5 text-sm">
+      <a href="#situacao" className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Situação do cadastro</a>
+      <a href="#meu-perfil" className="inline-flex min-h-11 items-center rounded-md px-4 hover:bg-secondary">Meu perfil</a>
+      <a href="#minha-agenda" className="inline-flex min-h-11 items-center rounded-md px-4 hover:bg-secondary">Minha agenda</a>
+    </nav>
+    <section id="situacao" aria-labelledby="review-title" className="rounded-xl bg-secondary/70 p-5">
       <h3 id="review-title" className="!text-lg">Situação do cadastro</h3>
-      <p className="font-semibold !text-primary">{reviewLabels[profile.review_status] || 'Situação não disponível'}</p>
+      <p className="my-3 font-semibold !text-primary">{reviewLabels[profile.review_status] || 'Situação não disponível'}</p>
       <p className="text-sm !text-foreground">{profile.review_status === 'approved'
         ? 'Seu perfil passou pela análise administrativa. A consulta automática ao conselho não está integrada.'
         : 'Seu perfil não aparece no catálogo público. A revisão e a conferência do CRP são feitas pela administração.'}</p>
       {profile.review_status === 'approved' && <Link href={`/psicologas/${profile.id}`} className="inline-flex min-h-11 items-center font-semibold underline">Ver meu perfil público</Link>}
     </section>
-    <section className="mt-6" aria-labelledby="own-profile-title">
-      <h3 id="own-profile-title" className="!text-lg">Meu perfil profissional</h3>
+    <section id="meu-perfil" className="mt-8 border-t border-border pt-6" aria-labelledby="own-profile-title">
+      <h3 id="own-profile-title" className="mb-5 text-lg font-semibold">Meu perfil profissional</h3>
       {message && <p role="status" className="!text-foreground">{message}</p>}
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <div><dt>Nome público</dt><dd className="mt-1 break-words font-semibold">{profile.display_name}</dd></div>
@@ -80,8 +85,12 @@ export function ProfessionalWorkspace() {
         : editing ? <ProfessionalProfileEditor profile={profile} onSaved={finishEditing} onCancel={() => finishEditing()} />
           : <Button ref={editButton} type="button" variant="outline" className="mt-5 min-h-11" onClick={() => { setMessage(''); setEditing(true) }}>Editar perfil profissional</Button>}
     </section>
-    <ProfessionalSchedulingPreferences suspended={profile.review_status === 'suspended'} />
-    <ProfessionalAvailabilityEditor suspended={profile.review_status === 'suspended'} />
+    <div id="minha-agenda" className="mt-8 border-t border-border pt-6">
+      <h3 className="text-lg font-semibold">Minha agenda</h3>
+      <p className="mt-2 text-sm text-muted-foreground">Defina a duração, o intervalo e os períodos em que pode atender. Estas configurações não alteram a aprovação do perfil.</p>
+      <ProfessionalSchedulingPreferences suspended={profile.review_status === 'suspended'} />
+      <ProfessionalAvailabilityEditor suspended={profile.review_status === 'suspended'} />
+    </div>
     <section className="mt-8 border-t border-border pt-6" aria-labelledby="work-title">
       <h3 id="work-title" className="!text-lg">Seu espaço de trabalho</h3>
       <p className="text-sm !text-foreground">Esta área está sendo construída. Nenhum atendimento real pode ser realizado por aqui ainda.</p>

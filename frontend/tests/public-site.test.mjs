@@ -17,6 +17,7 @@ const profiles = Array.from({ length: 21 }, (_, index) => ({
 let unavailable = false
 let availabilityMode = 'slots'
 let calendarHadCredentials = false
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const fixture = createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1')
   response.setHeader('Content-Type', 'application/json')
@@ -42,9 +43,12 @@ const fixture = createServer((request, response) => {
     calendarHadCredentials ||= Boolean(request.headers.cookie || request.headers.authorization)
     if (availabilityMode === 'error') { response.writeHead(503).end('{}'); return }
     if (availabilityMode === 'invalid') { response.end('{"days":[{"date":"invalid"}]}'); return }
-    const date = url.searchParams.get('start') || '2030-01-07'
+    const date = url.searchParams.get('start') || today
+    const end = url.searchParams.get('end') || date
+    const length = (Date.parse(end) - Date.parse(date)) / 86400000 + 1
+    if (length < 1 || length > 31) { response.writeHead(400).end('{}'); return }
     response.end(JSON.stringify({
-      timezone: 'America/Sao_Paulo', start: date, end: date,
+      timezone: 'America/Sao_Paulo', start: date, end,
       days: [{ date, slots: availabilityMode === 'empty' ? [] : [
         { starts_at: `${date}T14:00:00-03:00`, ends_at: `${date}T15:00:00-03:00` },
         { starts_at: `${date}T15:15:00-03:00`, ends_at: `${date}T16:15:00-03:00` },
@@ -106,7 +110,7 @@ async function html(path) {
 }
 
 test('site público renderiza catálogo no servidor, sem seletor demonstrativo', async () => {
-  const page = await html('/')
+  const page = await html('/psicologas')
   assert.match(page, /Encontre sua psicóloga/)
   assert.match(page, /Psicóloga Fictícia 01/)
   assert.match(page, /href="\/psicologas\/1"/)
@@ -114,11 +118,27 @@ test('site público renderiza catálogo no servidor, sem seletor demonstrativo',
   assert.doesNotMatch(page, /Área de demonstração/)
 })
 
+test('layout público oferece busca antecipada, navegação acessível e dúvidas sem JavaScript', async () => {
+  const page = await html('/')
+  assert.match(page, /Pular para o conteúdo/)
+  assert.match(page, /id="main-content"/)
+  assert.match(page, /aria-label="Navegação no celular"/)
+  assert.match(page, /role="search"/)
+  assert.match(page, /Viver bem começa/)
+  assert.match(page, /href="\/psicologas"/)
+  assert.match(page, /images\/cuidado-online.svg/)
+  assert.doesNotMatch(page, /Psicóloga Fictícia/)
+  assert.match(page, /Perguntas frequentes/)
+  assert.match(page, /<summary[^>]*>Preciso criar conta/)
+  assert.match(await html('/psicologas'), /Ver perfil e horários/)
+  assert.doesNotMatch(page, /<img[^>]+alt=".*Psicóloga Fictícia/)
+})
+
 test('filtros e paginação preservam navegação local', async () => {
-  const filtered = await html('/?search=Fict%C3%ADcia+21&specialty=Ansiedade')
+  const filtered = await html('/psicologas?search=Fict%C3%ADcia+21&specialty=Ansiedade')
   assert.match(filtered, /Psicóloga Fictícia 21/)
   assert.doesNotMatch(filtered, /Psicóloga Fictícia 01/)
-  const secondPage = await html('/?page=2')
+  const secondPage = await html('/psicologas?page=2')
   assert.match(secondPage, /Psicóloga Fictícia 21/)
   assert.doesNotMatch(secondPage, /Psicóloga Fictícia 01/)
   assert.match(secondPage, /Página anterior/)
@@ -129,6 +149,15 @@ test('estado vazio não usa profissionais fictícias como fallback', async () =>
   const page = await html('/?search=sem-correspondencia')
   assert.match(page, /Nenhuma profissional encontrada/)
   assert.doesNotMatch(page, /Psicóloga Fictícia 01/)
+})
+
+test('catálogo apresenta calendários independentes sem controles de reserva', async () => {
+  const page = await html('/psicologas?search=Fict%C3%ADcia+01')
+  assert.match(page, /Calendário de Psicóloga Fictícia 01/)
+  assert.match(page, /Próximo mês — Psicóloga Fictícia 01/)
+  assert.match(page, /Nenhum horário é reservado nesta etapa/)
+  assert.doesNotMatch(page, /Calendário de Psicóloga Fictícia 02/)
+  assert.doesNotMatch(page, /<button[^>]*>Reservar/)
 })
 
 test('perfil público apresenta dados e informa agendamento ainda indisponível', async () => {
@@ -145,18 +174,31 @@ test('paciente, profissional e protótipo têm entradas distintas', async () => 
   assert.match(await html('/conta'), /Área do paciente/)
   assert.match(await html('/profissional'), /Área da psicóloga/)
   assert.match(await html('/demonstracao'), /Protótipo fictício, separado das contas reais/)
+  assert.match(await html('/demonstracao'), /class="prototype-scope"/)
+  for (const path of ['/conta', '/profissional', '/psicologas/1']) {
+    const page = await html(path)
+    assert.match(page, /Pular para o conteúdo/)
+    assert.match(page, /id="main-content"/)
+    assert.match(page, /aria-label="Para pacientes"/)
+  }
 })
 
 test('agenda pública renderiza horários no servidor com navegação por data', async () => {
   const page = await html('/psicologas/1')
   assert.match(page, /Agenda da profissional/)
   assert.match(page, /Horário de Brasília/)
-  assert.match(page, /dateTime="2030-01-07T14:00:00-03:00"/i)
+  assert.ok(page.toLowerCase().includes(`datetime="${today}t14:00:00-03:00"`))
   assert.match(page, /14:00/)
   assert.match(page, /15:15/)
+  assert.match(page, /aria-label="Dias do mês"/)
+  assert.match(page, /aria-pressed="true"/)
+  assert.match(page, /Próximo mês/)
   assert.match(page, /action="\/psicologas\/1#agenda"/)
-  const changed = await html('/psicologas/1?start=2030-01-14')
-  assert.match(changed, /dateTime="2030-01-14T14:00:00-03:00"/i)
+  const later = new Date(`${today}T12:00:00Z`)
+  later.setUTCDate(later.getUTCDate() + 7)
+  const changedDate = later.toISOString().slice(0, 10)
+  const changed = await html(`/psicologas/1?start=${changedDate}`)
+  assert.ok(changed.toLowerCase().includes(`datetime="${changedDate}t14:00:00-03:00"`))
   await (await fetch(`${origin}/psicologas/1`, {
     headers: { Cookie: 'synthetic-test-cookie=not-a-real-session' },
   })).text()
@@ -181,12 +223,14 @@ test('data inválida da agenda não derruba o perfil', async () => {
   const page = await html('/psicologas/1?start=2030-02-30')
   assert.match(page, /Psicóloga Fictícia 01/)
   assert.match(page, /Escolha uma data válida/)
+  assert.match(await html('/psicologas/1?start=1900-01-01'), /Escolha uma data válida/)
+  assert.match(await html('/psicologas/1?start=9999-12-01'), /Escolha uma data válida/)
 })
 
 test('falha da API é distinta de catálogo vazio', async () => {
   unavailable = true
   try {
-    const page = await html('/')
+    const page = await html('/psicologas')
     assert.match(page, /Não foi possível carregar o catálogo/)
     assert.doesNotMatch(page, /Ainda não há psicólogas publicadas/)
     const profile = await html('/psicologas/1')

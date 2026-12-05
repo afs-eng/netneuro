@@ -2,43 +2,33 @@ import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ReloadButton } from '@/components/reload-button'
 import { getPublicAvailability } from '@/lib/public-professionals'
+import { addDays, brasiliaDate, monthRange } from '@/lib/public-calendar'
+import { AvailabilityCalendar } from '@/components/availability-calendar'
 
-const dayFormat = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit',
-})
-const timeFormat = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit',
-})
-
-export async function PublicAvailability({ professionalId, start }: { professionalId: number; start?: string }) {
-  const availability = await getPublicAvailability(professionalId, start)
-  return <section id="agenda" aria-labelledby="public-agenda-title" className="mt-10 border-t border-border pt-6">
-    <h2 id="public-agenda-title" className="!text-2xl">Agenda da profissional</h2>
-    <p className="!text-foreground">Horário de Brasília. Consulte os dias e horários livres. Esta consulta é informativa: agendamento e pagamento ainda não estão disponíveis.</p>
-    <form method="get" action={`/psicologas/${professionalId}#agenda`} className="my-5 flex flex-wrap items-end gap-3">
-      <label htmlFor="agenda-start" className="text-sm font-medium">Consultar a partir de
-        <input id="agenda-start" name="start" type="date" required defaultValue={availability && availability !== 'invalid-range' ? availability.start : ''} className="mt-2 block min-h-11 rounded-md border border-input bg-white px-3 py-2" />
-      </label>
-      <Button type="submit" variant="outline" className="min-h-11">Consultar dias</Button>
-      <Link href={`/psicologas/${professionalId}#agenda`} className="inline-flex min-h-11 items-center text-sm underline">Voltar aos próximos dias</Link>
-    </form>
-    {availability === 'invalid-range' ? <p role="alert" className="!text-destructive">Escolha uma data válida entre hoje e os próximos 90 dias.</p>
-      : availability === null ? <div role="alert"><p className="!text-destructive">Não foi possível carregar a agenda. Isso não significa que não há horários.</p><ReloadButton /></div>
-        : <>
-          {!availability.days.some(day => day.slots.length > 0) && <p role="status" className="rounded-md bg-secondary p-4 !text-foreground">Nenhum horário livre neste período. Consulte outras datas.</p>}
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {availability.days.map(day => <article key={day.date} className="min-w-0 rounded-lg border border-border p-4">
-              <h3 className="!text-base"><time dateTime={day.date}>{dayFormat.format(new Date(`${day.date}T12:00:00Z`))}</time></h3>
-              {day.slots.length === 0 ? <p className="text-sm !text-foreground">Sem horários livres.</p>
-                : <ul aria-label={`Horários de ${day.date}`} className="mt-3 flex flex-wrap gap-2">
-                  {day.slots.map(slot => <li key={slot.starts_at} className="rounded-md bg-secondary px-3 py-2 text-sm !text-foreground">
-                    <time dateTime={slot.starts_at}>{timeFormat.format(new Date(slot.starts_at))}</time>
-                    {' – '}<time dateTime={slot.ends_at}>{timeFormat.format(new Date(slot.ends_at))}</time>
-                  </li>)}
-                </ul>}
-            </article>)}
-          </div>
-          <p className="mt-4 text-sm !text-foreground">O intervalo entre atendimentos já é considerado no cálculo. Nenhum dado de outras pacientes é exibido.</p>
-        </>}
+export async function PublicAvailability({ professionalId, professionalName = 'profissional', start, compact = false }: {
+  professionalId: number; professionalName?: string; start?: string; compact?: boolean
+}) {
+  const today = brasiliaDate()
+  const validStart = start === undefined || (/^\d{4}-\d{2}-\d{2}$/.test(start) && Number.isFinite(Date.parse(start)) && new Date(start).toISOString().slice(0, 10) === start && start >= today && start <= addDays(today, 90))
+  const range = monthRange(validStart && start ? start.slice(0, 7) : today.slice(0, 7), today)
+  const availability = !validStart ? 'invalid-range' : await getPublicAvailability(professionalId, start ?? range.start, range.end)
+  return <section id={compact ? `agenda-${professionalId}` : 'agenda'} aria-label={`Agenda da profissional ${professionalName}`} className="surface overflow-hidden">
+    {!compact && <div className="bg-primary px-6 py-5 text-white"><h2 className="text-2xl font-bold">Agenda da profissional</h2><p className="mt-1 text-sm text-white/90">Encontre um momento para cuidar de você.</p></div>}
+    <div className="p-5 sm:p-6">
+      {compact && <h3 className="sr-only">Agenda da profissional</h3>}
+      {availability === 'invalid-range' ? <p role="alert" className="text-sm text-destructive">Escolha uma data válida entre hoje e os próximos 90 dias.</p>
+        : availability === null ? <div role="alert"><p className="text-sm text-destructive">Não foi possível carregar a agenda. Isso não significa que não há horários.</p><ReloadButton /></div>
+          : <AvailabilityCalendar key={`${availability.start}:${availability.end}`} professionalId={professionalId} professionalName={professionalName} initial={availability} today={today} />}
+      {!compact && <details className="mt-5 border-t border-border pt-4">
+        <summary className="min-h-11 py-2 text-sm font-medium text-primary">Consultar a partir de uma data</summary>
+        <form method="get" action={`/psicologas/${professionalId}#agenda`} className="mt-3 flex flex-wrap items-end gap-3">
+          <label htmlFor="agenda-start" className="min-w-0 text-sm font-medium">Consultar a partir de
+            <input id="agenda-start" name="start" type="date" min={today} max={addDays(today, 90)} required defaultValue={availability && availability !== 'invalid-range' ? availability.start : ''} className="mt-2 block min-h-11 w-full" />
+          </label>
+          <Button type="submit" variant="outline">Consultar dias</Button>
+          <Link href={`/psicologas/${professionalId}#agenda`} className="inline-flex min-h-11 items-center text-sm underline">Voltar aos próximos dias</Link>
+        </form>
+      </details>}
+    </div>
   </section>
 }
