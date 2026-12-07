@@ -17,6 +17,12 @@ from apps.patients.care_views import (
     ProfessionalRelationshipActionView,
     ProfessionalRelationshipView,
 )
+from apps.patients.record_views import (
+    DraftDetailView,
+    DraftListCreateView,
+    RecordAddendaView,
+    RecordFinalizeView,
+)
 from apps.patients.views import GuardianView, MinorDetailView, MinorListCreateView
 from apps.professionals.views import (
     OwnAvailabilityView,
@@ -40,6 +46,14 @@ urlpatterns = [
          PatientClosureRequestView.as_view(action="withdraw"), name="patient-care-withdraw"),
     path("api/v1/me/professional/care-relationships/",
          ProfessionalRelationshipView.as_view(), name="professional-care"),
+    path("api/v1/me/professional/care-relationships/<int:pk>/records/",
+         DraftListCreateView.as_view(), name="clinical-draft-list"),
+    path("api/v1/me/professional/care-relationships/<int:pk>/records/<int:record_pk>/",
+         DraftDetailView.as_view(), name="clinical-draft-detail"),
+    path("api/v1/me/professional/care-relationships/<int:pk>/records/<int:record_pk>/finalize/",
+         RecordFinalizeView.as_view(), name="clinical-record-finalize"),
+    path("api/v1/me/professional/care-relationships/<int:pk>/records/<int:record_pk>/addenda/",
+         RecordAddendaView.as_view(), name="clinical-record-addenda"),
     path("api/v1/me/professional/care-relationships/<int:pk>/accept/",
          ProfessionalRelationshipActionView.as_view(), name="professional-care-accept"),
     path("api/v1/me/professional/care-relationships/<int:pk>/close/",

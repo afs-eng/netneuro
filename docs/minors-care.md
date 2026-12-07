@@ -2,6 +2,8 @@
 
 Status: fluxo acolhido pelo usuário; o [cadastro inicial](patient-registration.md) foi implementado com vínculo pendente, sem login do menor ou acesso clínico. Verificação, autorização escrita e avaliação profissional ainda não implementadas. Detalhes jurídicos, clínicos e de verificação precisam de validação antes da operação com dados reais. Não constitui parecer jurídico ou certificação de conformidade.
 
+Decisão reafirmada na conversa de 07/12/2026: manter menores no escopo desde o início, em vez de limitar a versão a adultos. Isso não autoriza ativar menores com responsabilidade pendente. A sequência consolidada está no checklist de `clinical-record.md`; a indicação de uma psicóloga para RT não verifica representação nem substitui autorização escrita e avaliação do caso.
+
 ## Fluxo adotado para o projeto
 
 Conta do responsável → cadastro separado do menor → verificação do vínculo de responsabilidade → autorização escrita → avaliação de adequação pela psicóloga → atendimento.

@@ -14,6 +14,10 @@ A profissional deve acessar apenas pacientes vinculados e os dados necessários 
 
 Incremento posterior: `/conta/acompanhamentos` e `/profissional/pacientes` agora apresentam solicitações, vínculos e histórico administrativo reais por API autenticada. Os relatos de verificações anteriores abaixo descrevem seus respectivos incrementos, não o estado final; ver `care-relationships.md` para contrato e verificação atual. Prontuário, consultas e financeiro continuam pendentes.
 
+Incremento seguinte de rascunhos: `/profissional/pacientes/{vinculo_id}/prontuario` possui identificação contextual, lista de rascunhos, anamnese/evolução e salvamento versionado via API privada. Somente desenvolvimento, profissionais autorizadas e pacientes adultos; menores e módulos de finalização/documentos continuam bloqueados. Detalhes e evidências em `clinical-record.md`. Entrada/saída dessa página usa navegação nativa para isolar o formulário e suportar avisos de texto não salvo; demais páginas preservam navegação existente.
+
+Atualização posterior: o núcleo adulto agora também permite finalização interna explícita e adendos justificados. O original é exibido somente para leitura, com identificação preservada e datas separadas; os adendos aparecem em ordem de lançamento com paginação. Vínculo encerrado mantém todo o histórico próprio somente para consulta. Documentos, assinatura, menores autorizados e uso real continuam pendentes; ver contrato atual em `clinical-record.md`.
+
 ## Alteração entregue nesta etapa
 
 - `/profissional` tem moldura, cabeçalho e rodapé próprios; não reutiliza menus de busca/marketing ou rodapé do paciente.

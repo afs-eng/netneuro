@@ -103,3 +103,91 @@ class CareEvent(models.Model):
         constraints = [models.UniqueConstraint(
             fields=("relationship", "kind"), name="unique_care_transition_event",
         )]
+
+
+class ClinicalDraft(models.Model):
+    """Registro clínico interno; nome histórico preservado para não duplicar prontuários."""
+
+    class Kind(models.TextChoices):
+        ANAMNESIS = "anamnesis", "Anamnese"
+        EVOLUTION = "evolution", "Evolução"
+
+    relationship = models.ForeignKey(CareRelationship, on_delete=models.PROTECT)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    status = models.CharField(max_length=12, default="draft", editable=False)
+    finalized_at = models.DateTimeField(null=True, editable=False)
+    finalized_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        related_name="finalized_clinical_records", editable=False,
+    )
+    patient_name_at_finalization = models.CharField(max_length=150, blank=True, editable=False)
+    birth_date_at_finalization = models.DateField(null=True, editable=False)
+    professional_name_at_finalization = models.CharField(max_length=150, blank=True, editable=False)
+    crp_at_finalization = models.CharField(max_length=20, blank=True, editable=False)
+    occurred_on = models.DateField("data de referência clínica")
+    demand = models.TextField("demanda", max_length=20000, blank=True)
+    objectives = models.TextField("objetivos", max_length=20000, blank=True)
+    content = models.TextField("registro", max_length=20000, blank=True)
+    revision = models.PositiveIntegerField(default=1, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-occurred_on", "-pk")
+        constraints = [
+            models.CheckConstraint(condition=(
+                models.Q(status="draft", finalized_at__isnull=True, finalized_by__isnull=True,
+                         patient_name_at_finalization="", birth_date_at_finalization__isnull=True,
+                         professional_name_at_finalization="", crp_at_finalization="")
+                | (models.Q(status="finalized", finalized_at__isnull=False,
+                            finalized_by__isnull=False,
+                            finalized_by=models.F("author"),
+                            birth_date_at_finalization__isnull=False)
+                   & ~models.Q(patient_name_at_finalization="")
+                   & ~models.Q(professional_name_at_finalization="")
+                   & ~models.Q(crp_at_finalization="")
+                   & ~models.Q(demand="") & ~models.Q(objectives="") & ~models.Q(content=""))
+            ), name="clinical_finalization_consistent"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1),
+                                   name="clinical_revision_gte1"),
+            models.CheckConstraint(condition=models.Q(kind__in=["anamnesis", "evolution"]),
+                                   name="clinical_draft_valid_kind"),
+        ]
+
+
+class ClinicalDraftEvent(models.Model):
+    """Metadados de acesso/gravação; não contém cópia de texto clínico."""
+
+    relationship = models.ForeignKey(CareRelationship, on_delete=models.PROTECT)
+    record = models.ForeignKey(ClinicalDraft, on_delete=models.PROTECT, null=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=12, choices=[
+        ("listed", "Lista consultada"), ("read", "Rascunho consultado"),
+        ("created", "Rascunho criado"), ("updated", "Rascunho atualizado"),
+        ("finalized", "Registro finalizado"), ("amended", "Adendo incluído"),
+        ("addenda_read", "Adendos consultados"),
+    ])
+    revision = models.PositiveIntegerField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ClinicalAddendum(models.Model):
+    """Correção anexada ao original, sem endpoint de edição, exclusão ou retrodatação."""
+
+    record = models.ForeignKey(ClinicalDraft, on_delete=models.PROTECT, related_name="addenda")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    reason = models.TextField(max_length=2000)
+    content = models.TextField(max_length=20000)
+    revision = models.PositiveIntegerField(editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("record", "revision"), name="unique_record_addendum"),
+            models.CheckConstraint(condition=models.Q(revision__gte=3),
+                                   name="addendum_revision_gte3"),
+            models.CheckConstraint(condition=~models.Q(reason="") & ~models.Q(content=""),
+                                   name="addendum_requires_reason_content"),
+        ]

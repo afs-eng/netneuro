@@ -8,6 +8,9 @@ env = environ.Env(DJANGO_DEBUG=(bool, False))
 environ.Env.read_env(BASE_DIR / ".env")
 
 DEBUG = env("DJANGO_DEBUG")
+# Incremento de rascunhos com dados sintéticos. Sem opção de ativação por env em produção.
+# Remover este bloqueio exige conclusão dos requisitos clínicos e operacionais aprovados.
+CLINICAL_DRAFTS_ENABLED = DEBUG
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 if not DEBUG and (SECRET_KEY.startswith("dev-only") or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured("Configure uma DJANGO_SECRET_KEY forte para produção.")

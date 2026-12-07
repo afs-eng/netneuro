@@ -21,11 +21,12 @@ const labels: Record<string, string> = {
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',
 }
 
-export function AccountAccess({ audience = 'patient', professionalSection = 'overview', patientSection = 'overview', careProfessional }: {
+export function AccountAccess({ audience = 'patient', professionalSection = 'overview', patientSection = 'overview', careProfessional, relationshipId }: {
   audience?: 'patient' | 'professional'
   professionalSection?: ProfessionalSection
   patientSection?: 'overview' | 'family' | 'care'
   careProfessional?: CareProfessional
+  relationshipId?: number
 }) {
   const [account, setAccount] = useState<Account | null>(null)
   const [loading, setLoading] = useState(true)
@@ -34,6 +35,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
   const [register, setRegister] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [clinicalDirty, setClinicalDirty] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -73,6 +75,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
   }
 
   async function signOut() {
+    if (clinicalDirty && !window.confirm('Há texto clínico não salvo. Sair e descartar as alterações locais?')) return
     setBusy(true)
     setError('')
     setMessage('')
@@ -133,7 +136,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
             ? <CareWorkspace key={account.id} audience="patient" professional={careProfessional} />
             : <p className="my-5 !text-foreground">O fluxo atual de acompanhamento é exclusivo para o próprio paciente adulto. Atendimento de menores permanece bloqueado até a verificação de responsabilidade e autorização escrita.</p>)}
           {!professionalWorkspace && <Button className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button>}
-          {account.role === 'professional' && audience === 'professional' && <ProfessionalWorkspace section={professionalSection} />}
+          {account.role === 'professional' && audience === 'professional' && <ProfessionalWorkspace key={account.id} section={professionalSection} relationshipId={relationshipId} onClinicalDirtyChange={setClinicalDirty} />}
         </>
       ) : (
         <>

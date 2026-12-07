@@ -9,7 +9,7 @@ from rest_framework.test import APIClient, APITestCase
 
 from apps.professionals.models import Professional
 
-from .models import CareEvent, CareRelationship, Patient
+from .models import CareEvent, CareRelationship, GuardianProfile, Patient, Responsibility
 
 
 def professional(username="care-professional"):
@@ -204,6 +204,94 @@ class CareTests(APITestCase):
             f"{self.professional_url}{link.pk}/accept/", {},
         ).status_code, 403)
         self.assertEqual(CareEvent.objects.count(), 0)
+
+    def test_administration_does_not_bypass_role_or_patient_scope(self):
+        pk = self.request_link()
+        for superuser in (False, True):
+            with self.subTest(superuser=superuser):
+                administrator = get_user_model().objects.create_user(
+                    username=f"synthetic-admin-{superuser}", role="patient",
+                    is_staff=True, is_superuser=superuser,
+                )
+                self.client.force_authenticate(administrator)
+                self.assertEqual(self.client.get(self.profile_url).data, {"profile": None})
+                self.assertEqual(self.client.get(self.list_url).data["count"], 0)
+                self.assertEqual(self.client.get(self.professional_url).status_code, 403)
+                for action in ("withdraw", "request-closure"):
+                    self.assertEqual(self.client.post(
+                        f"{self.list_url}{pk}/{action}/", {},
+                    ).status_code, 404)
+                for action in ("accept", "close"):
+                    self.assertEqual(self.client.post(
+                        f"{self.professional_url}{pk}/{action}/", {},
+                    ).status_code, 403)
+        self.assertEqual(CareRelationship.objects.get().status, "pending")
+        self.assertEqual(CareEvent.objects.count(), 1)
+
+    def test_professional_with_administrative_privileges_still_needs_own_link(self):
+        pk = self.request_link()
+        outsider = professional("synthetic-privileged-professional")
+        outsider.user.is_staff = True
+        outsider.user.is_superuser = True
+        outsider.user.save()
+        self.client.force_authenticate(outsider.user)
+        self.assertEqual(self.client.get(self.professional_url).data["count"], 0)
+        for action in ("accept", "close"):
+            self.assertEqual(self.client.post(
+                f"{self.professional_url}{pk}/{action}/", {},
+            ).status_code, 404)
+        self.assertEqual(CareEvent.objects.count(), 1)
+        # Privilégio administrativo não impede a atuação própria já autorizada.
+        self.professional.user.is_staff = True
+        self.professional.user.save()
+        self.client.force_authenticate(self.professional.user)
+        self.assertEqual(self.client.post(
+            f"{self.professional_url}{pk}/accept/", {},
+        ).status_code, 200)
+
+    def test_pending_guardian_with_admin_privileges_cannot_activate_minor(self):
+        guardian_user = get_user_model().objects.create_user(
+            username="synthetic-admin-guardian", role="guardian",
+            is_staff=True, is_superuser=True,
+        )
+        guardian = GuardianProfile.objects.create(user=guardian_user, birth_date="1990-01-01")
+        minor = Patient.objects.create(full_name="Menor sintético", birth_date="2015-01-01")
+        responsibility = Responsibility.objects.create(
+            guardian=guardian, patient=minor, relationship="parent",
+        )
+        link = CareRelationship.objects.create(patient=minor, professional=self.professional)
+        self.client.force_authenticate(guardian_user)
+        self.assertEqual(self.client.get(self.list_url).status_code, 403)
+        self.assertEqual(self.client.post(self.list_url, {
+            "patient": minor.pk, "professional": self.professional.pk,
+        }).status_code, 403)
+        self.assertEqual(self.client.post(
+            f"{self.professional_url}{link.pk}/accept/", {},
+        ).status_code, 403)
+        # Nem a profissional vinculada pode contornar as pré-condições do menor.
+        self.professional.user.is_staff = True
+        self.professional.user.is_superuser = True
+        self.professional.user.save()
+        self.client.force_authenticate(self.professional.user)
+        self.assertEqual(self.client.post(
+            f"{self.professional_url}{link.pk}/accept/", {},
+        ).status_code, 403)
+        link.refresh_from_db()
+        responsibility.refresh_from_db()
+        self.assertEqual(link.status, "pending")
+        self.assertEqual(responsibility.status, "pending")
+        self.assertFalse(CareEvent.objects.exists())
+
+    def test_claiming_technical_responsibility_does_not_grant_permissions(self):
+        pk = self.request_link()
+        self.client.force_authenticate(self.professional.user)
+        for field in ("is_technical_responsible", "clinical_role", "custodian", "is_superuser"):
+            with self.subTest(field=field):
+                self.assertEqual(self.client.post(
+                    f"{self.professional_url}{pk}/accept/", {field: True},
+                ).status_code, 400)
+        self.assertEqual(CareRelationship.objects.get().status, "pending")
+        self.assertEqual(CareEvent.objects.count(), 1)
 
 
 class CareConcurrencyTests(TransactionTestCase):

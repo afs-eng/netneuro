@@ -6,17 +6,22 @@ type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
   | '/api/v1/me/patient/' | '/api/v1/me/care-relationships/'
   | `/api/v1/me/care-relationships/${number}/${'request-closure' | 'withdraw'}/`
   | `/api/v1/me/professional/care-relationships/${number}/${'accept' | 'close'}/`
+  | `/api/v1/me/professional/care-relationships/${number}/records/`
+  | `/api/v1/me/professional/care-relationships/${number}/records/${number}/`
+  | `/api/v1/me/professional/care-relationships/${number}/records/${number}/${'finalize' | 'addenda'}/`
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
 const labels: Record<string, string> = {
   username: 'Nome de usuário', password: 'Senha', first_name: 'Nome', last_name: 'Sobrenome',
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',
-  display_name: 'Nome público', bio: 'Apresentação', revision: 'Versão do perfil',
+  display_name: 'Nome público', bio: 'Apresentação', revision: 'Versão',
   session_duration_minutes: 'Duração do atendimento', break_minutes: 'Intervalo',
   weekly: 'Rotina semanal', exceptions: 'Exceções', windows: 'Faixas',
   start: 'Início', end: 'Fim', weekday: 'Dia da semana', date: 'Data',
   birth_date: 'Data de nascimento', full_name: 'Nome completo', relationship: 'Vínculo declarado',
+  occurred_on: 'Data de referência', demand: 'Demanda', objectives: 'Objetivos', content: 'Registro',
+  reason: 'Justificativa / motivo', confirm: 'Confirmação',
 }
 
 function validationMessages(value: unknown, path: string[] = []): string[] {

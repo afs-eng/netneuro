@@ -23,7 +23,7 @@ Mantém-se a arquitetura acordada: monólito modular no backend atual, interface
 | Pacientes vinculados | Autocadastro adulto, solicitação, aceite e encerramento implementados | Custódia, registros clínicos e ativação de menores |
 | Responsável e menor | Cadastro separado e vínculo pendente implementados; sem login do menor | Verificação, autorização escrita e avaliação profissional antes do atendimento |
 | Atendimento | Não implementado | Consulta confirmada, sala privada, realização e desfecho |
-| Registros clínicos | Não implementados | Prontuário, evolução por sessão, finalização e adendos auditáveis |
+| Registros clínicos | Núcleo adulto em desenvolvimento: rascunhos, finalização interna, adendos e histórico próprio | Menores autorizados, documentos, entrega e preparação para uso real |
 | Documentos | Não implementados | Rascunho, revisão profissional, emissão e entrega controlada |
 | Relatórios | Não implementados | Clínicos e operacionais separados; escopo clínico depende de confirmação |
 | Pagamentos e repasses | Não integrados | Cobrança, conciliação, fechamento, nota aprovada e repasse posterior |
@@ -117,10 +117,15 @@ Preço e remuneração são históricos da consulta. Evento duplicado não cobra
 | Profissional | Sua agenda e financeiro; conteúdo assistencial apenas sob vínculo e política válida |
 | Operação | Dados mínimos para suporte e revisão cadastral; sem leitura clínica automática |
 | Financeiro | Metadados necessários a cobrança/repasse e documentos fiscais; sem evolução clínica |
+| Responsabilidade técnica | Função clínica distinta da administração; indicação/formalização e escopo de acesso ainda pendentes, sem liberação universal de prontuários |
 
 Requisitos: negar acesso por ID de outro usuário; negar edição de campos administrativos; arquivos privados e downloads autorizados; auditoria de acessos; logs sem corpos clínicos/credenciais; backups protegidos e restauração testada; nenhuma informação clínica em localStorage. WhatsApp apenas operacional e mínimo. Sala privada com acesso vinculado à consulta, sem gravação por padrão.
 
 Perfis de acesso atuais não bastam para todo esse escopo; a matriz fina deverá ser implementada e testada. Política de guarda, correções, solicitações de acesso, exclusão e documentos demanda validação jurídica/profissional. Este documento não afirma conformidade LGPD ou adequação às normas profissionais.
+
+O operador confirmou que administra o sistema e pretende indicar uma psicóloga para a responsabilidade clínica; isso não confirma formalização perante o CRP, regularidade individual, guarda institucional nem agente de tratamento LGPD. O checklist executável por etapas e as fontes consultadas estão em [`clinical-record.md`](clinical-record.md). Manter menores no escopo, sem liberar cuidado antes das pré-condições de `minors-care.md`.
+
+Decisão posterior: usuário aprovou a proposta de guarda institucional pela NetNeuro e preservação sem privilégios clínicos automáticos para administração. É contrato de produto para construir com dados sintéticos, não formalização jurídica/CRP. Primeiro editor de rascunhos adulto implementado e bloqueado no backend com DEBUG desativado, conforme `clinical-record.md`; saídas/transferências, representação e preparação operacional seguem pendentes.
 
 ## 7. Integrações e consistência
 

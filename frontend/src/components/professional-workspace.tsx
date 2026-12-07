@@ -9,6 +9,7 @@ import { ProfessionalSchedulingPreferences } from '@/components/professional-sch
 import { ProfessionalAvailabilityEditor } from '@/components/professional-availability-editor'
 import type { OwnProfile } from '@/lib/professional-profile'
 import { CareWorkspace } from '@/components/care-workspace'
+import { ClinicalWorkspace } from '@/components/clinical-workspace'
 
 const reviewLabels = {
   pending: 'Aguardando análise administrativa',
@@ -16,7 +17,7 @@ const reviewLabels = {
   suspended: 'Perfil suspenso',
 }
 
-export type ProfessionalSection = 'overview' | 'agenda' | 'profile' | 'review' | 'patients'
+export type ProfessionalSection = 'overview' | 'agenda' | 'profile' | 'review' | 'patients' | 'records'
 
 const sections = [
   { section: 'overview', href: '/profissional', label: 'Visão geral' },
@@ -26,12 +27,15 @@ const sections = [
   { section: 'review', href: '/profissional/cadastro', label: 'Situação do cadastro' },
 ] as const
 
-export function ProfessionalWorkspace({ section = 'overview' }: { section?: ProfessionalSection }) {
+export function ProfessionalWorkspace({ section = 'overview', relationshipId, onClinicalDirtyChange }: {
+  section?: ProfessionalSection; relationshipId?: number; onClinicalDirtyChange: (dirty: boolean) => void
+}) {
   const [profile, setProfile] = useState<OwnProfile | null>(null)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState('')
   const editButton = useRef<HTMLButtonElement>(null)
+  const NavigationLink = section === 'records' ? 'a' : Link
 
   function finishEditing(updated?: OwnProfile) {
     if (updated) {
@@ -71,11 +75,12 @@ export function ProfessionalWorkspace({ section = 'overview' }: { section?: Prof
   return <div className="mt-5 border-t border-border pt-4">
     <div className="grid min-w-0 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
     <nav aria-label="Seções da área profissional" className="flex flex-wrap content-start gap-2 text-sm lg:flex-col">
-      {sections.map(item => <Link key={item.section} href={item.href} aria-current={section === item.section ? 'page' : undefined}
-        className={`inline-flex min-h-11 items-center rounded-md px-4 font-medium ${section === item.section ? 'bg-secondary text-primary' : 'hover:bg-secondary'}`}>{item.label}</Link>)}
+      {sections.map(item => <NavigationLink key={item.section} href={item.href} aria-current={section === item.section || (section === 'records' && item.section === 'patients') ? 'page' : undefined}
+        className={`inline-flex min-h-11 items-center rounded-md px-4 font-medium ${section === item.section || (section === 'records' && item.section === 'patients') ? 'bg-secondary text-primary' : 'hover:bg-secondary'}`}>{item.label}</NavigationLink>)}
     </nav>
     <div className="min-w-0">
     {section === 'patients' && <CareWorkspace audience="professional" />}
+    {section === 'records' && relationshipId && <ClinicalWorkspace key={relationshipId} relationshipId={relationshipId} onDirtyChange={onClinicalDirtyChange} />}
     {section === 'overview' && <section aria-labelledby="workspace-overview-title">
       <h3 id="workspace-overview-title" className="text-xl font-semibold">Organize seu trabalho</h3>
       <p className="mt-3 !text-foreground">Configure os horários oferecidos e mantenha seu perfil atualizado. A agenda atual organiza disponibilidade, não consultas reservadas.</p>
@@ -123,7 +128,7 @@ export function ProfessionalWorkspace({ section = 'overview' }: { section?: Prof
       <ul className="space-y-3 text-sm">
         <li><strong>Reservas de consulta</strong> — confirmação e bloqueio por atendimento ainda em implantação.</li>
         <li><strong>Sala de atendimento</strong> — videochamada ainda não integrada.</li>
-        <li><strong>Prontuário e documentos</strong> — ainda não disponíveis. O vínculo não libera registros de outras profissionais.</li>
+        <li><strong>Prontuário</strong> — rascunhos, finalização interna e adendos para vínculos adultos autorizados, somente em desenvolvimento; documentos ainda pendentes. O vínculo não libera registros de outras profissionais.</li>
         <li><strong>Notas fiscais e repasses</strong> — integração financeira pendente.</li>
       </ul>
     </section>

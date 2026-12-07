@@ -12,7 +12,9 @@ O projeto funcional integral e suas pendências estão em [`docs/architecture.md
 
 O fluxo para menores está em [`docs/minors-care.md`](docs/minors-care.md). O [cadastro separado de responsável e menor](docs/patient-registration.md) foi implementado, com vínculo pendente e sem login do menor. Verificação, autorização escrita, avaliação profissional e acesso ao prontuário continuam pendentes.
 
-O portal profissional organiza disponibilidade, perfil e revisão em páginas próprias (`/profissional/agenda`, `/profissional/perfil`, `/profissional/cadastro`). O cadastro de menores fica em `/conta/menores`, separado do início da conta. A arquitetura do prontuário está em [`docs/clinical-record.md`](docs/clinical-record.md): ainda não há módulo clínico habilitado. As skills locais de experiência e prontuário foram adaptadas às regras do projeto; não substituem implementação, autorização ou validação profissional.
+O portal profissional organiza disponibilidade, perfil e revisão em páginas próprias (`/profissional/agenda`, `/profissional/perfil`, `/profissional/cadastro`). O cadastro de menores fica em `/conta/menores`, separado do início da conta. O [núcleo adulto do prontuário](docs/clinical-record.md) fica em `/profissional/pacientes/{vinculo_id}/prontuario`: anamnese/evoluções em rascunho, finalização interna, original preservado e adendos justificados. Somente desenvolvimento com dados fictícios, sem assinatura, documentos ou habilitação de menores; o backend bloqueia o módulo quando DEBUG está desativado. As skills não substituem autorização ou validação profissional.
+
+O [checklist do prontuário](docs/clinical-record.md#checklist-de-execução-e-evidência) separa governança/RT, menores, registros e preparação operacional, com fontes oficiais e pendências. Administração não equivale a responsabilidade clínica; a indicação de uma psicóloga não formaliza RT nem certifica conformidade LGPD/CFP.
 
 | Camada | Tecnologias |
 | --- | --- |
@@ -34,7 +36,7 @@ backend/
 compose.yaml           PostgreSQL e Redis locais
 ```
 
-O Next.js apresenta a interface; o Django será a autoridade para permissões, agenda, pagamentos e repasses. Não haverá um segundo backend de regras comerciais no Next.js.
+O Next.js apresenta a interface; o Django é a autoridade das permissões e será a autoridade de agenda, pagamentos e repasses. Não haverá um segundo backend de regras comerciais no Next.js.
 
 ## Desenvolvimento com IA
 
@@ -103,7 +105,7 @@ A interface pública segue a composição do modelo V5, com ilustrações locais
 
 Em `/profissional`, a disponibilidade é configurada em grade semanal ou diária, com blocos editáveis, rotina recorrente, dias especiais e bloqueio por data. A referência visual é o Google Agenda, sem integração externa; os blocos ainda não representam consultas reservadas. Detalhes em [`docs/professional-calendar.md`](docs/professional-calendar.md). Os oito testes de transformação da agenda podem ser executados com `npm run test:calendar` (Node.js 24).
 
-O portal profissional tem cabeçalho e rodapé próprios, sem os menus promocionais do site público. Pacientes/responsáveis usam `/conta`; busca e divulgação ficam no site público. O destino dos módulos clínicos e os limites desta separação estão em [`docs/workspaces.md`](docs/workspaces.md). Pacientes vinculados, prontuário, agendamento real e pagamento ainda não estão implementados.
+O portal profissional tem cabeçalho e rodapé próprios, sem os menus promocionais do site público. Pacientes/responsáveis usam `/conta`; busca e divulgação ficam no site público. Os limites estão em [`docs/workspaces.md`](docs/workspaces.md). Vínculos adultos e núcleo de registros clínicos de desenvolvimento estão implementados; documentos, agendamento real e pagamento ainda não.
 
 O Next.js encaminha `/api/*` para o Django, conforme `DJANGO_API_URL`, preservando a barra final das rotas. Por exemplo, http://localhost:3000/api/v1/health/. As áreas de acesso usam esse proxy para autenticação por sessão. O catálogo público é renderizado no servidor, sem cookies da conta e sem cache persistente de perfis. Falhas da API e catálogo vazio têm mensagens distintas; não há substituição automática por perfis fictícios. A interface em `/demonstracao` ainda usa dados locais e **não consome o cadastro real da API**.
 

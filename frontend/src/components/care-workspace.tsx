@@ -98,7 +98,7 @@ export function CareWorkspace({ audience, professional }: {
 
   return <section className="my-6 min-w-0 space-y-5" aria-labelledby="care-title" aria-busy={loading || busy}>
     <h2 id="care-title" className="text-xl font-semibold">{audience === 'professional' ? 'Meus pacientes e solicitações' : 'Meus acompanhamentos'}</h2>
-    <p className="text-sm !text-foreground">Solicitar não reserva consulta nem inicia cobrança. O vínculo só é ativado após aceite profissional. Prontuário e atendimento online ainda não estão disponíveis.</p>
+    <p className="text-sm !text-foreground">Solicitar não reserva consulta nem inicia cobrança. O vínculo só é ativado após aceite profissional. Atendimento online ainda não está disponível; rascunhos clínicos são exclusivos do desenvolvimento e de dados fictícios.</p>
     <div ref={feedback} tabIndex={-1}>
       {error && <p role="alert" className="!text-destructive">{error}</p>}
       {message && <p role="status">{message}</p>}
@@ -135,6 +135,7 @@ export function CareWorkspace({ audience, professional }: {
             <ul className="space-y-2 text-sm">{link.events.map(item => <li key={item.kind}>{events[item.kind]} · <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</time> (Brasília)</li>)}</ul>
           </details>
           <div className="flex flex-wrap gap-2">
+            {audience === 'professional' && (link.status === 'active' || link.status === 'closed') && <Button asChild variant="outline"><a href={`/profissional/pacientes/${link.id}/prontuario`}>Abrir prontuário em desenvolvimento</a></Button>}
             {audience === 'professional' && link.status === 'pending' && <Button disabled={busy} onClick={() => setConfirm({ id: link.id, action: 'accept' })}>Analisar aceite</Button>}
             {audience === 'professional' && link.status === 'active' && <Button variant="outline" disabled={busy} onClick={() => { setReason(link.closure_requested_at ? 'patient_request' : 'professional_decision'); setConfirm({ id: link.id, action: 'close' }) }}>Encerrar acompanhamento</Button>}
             {audience === 'patient' && link.status === 'active' && !link.closure_requested_at && <Button variant="outline" disabled={busy} onClick={() => setConfirm({ id: link.id, action: 'request-closure' })}>Solicitar encerramento</Button>}

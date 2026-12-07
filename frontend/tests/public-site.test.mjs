@@ -203,6 +203,7 @@ test('funções profissionais têm páginas próprias sem marketing ou dados pri
     ['/profissional/perfil', 'Meu perfil profissional'],
     ['/profissional/cadastro', 'Situação do cadastro'],
     ['/profissional/pacientes', 'Meus pacientes'],
+    ['/profissional/pacientes/1/prontuario', 'Prontuário — desenvolvimento'],
   ]) {
     const response = await fetch(`${origin}${path}`)
     assert.equal(response.status, 200)
@@ -212,7 +213,21 @@ test('funções profissionais têm páginas próprias sem marketing ou dados pri
     assert.match(page, /Consultando sessão/)
     assert.doesNotMatch(page, /aria-label="Navegação principal"/)
     assert.doesNotMatch(page, /Editar perfil profissional|Nome público|teste_psicologa/)
+    assert.doesNotMatch(page, /Paciente sintético|draft-content|Texto exclusivamente fictício/)
   }
+})
+
+test('prontuário não renderiza conteúdo clínico no SSR e rejeita identificador inválido', async () => {
+  const page = await html('/profissional/pacientes/1/prontuario')
+  assert.match(page, /Consultando sessão/)
+  assert.match(page, /Use dados fictícios/)
+  assert.doesNotMatch(page, /textarea|Data de referência clínica|Nascimento:/)
+  const response = await fetch(`${origin}/profissional/pacientes/invalid/prontuario`)
+  // Após início do streaming, notFound mantém HTTP 200 e renderiza a página 404.
+  assert.ok([200, 404].includes(response.status))
+  const invalid = await response.text()
+  assert.match(invalid, /This page could not be found/)
+  assert.doesNotMatch(invalid, /Prontuário — desenvolvimento|draft-content/)
 })
 
 test('cadastro de menores possui entrada própria e não declara elegibilidade clínica', async () => {
