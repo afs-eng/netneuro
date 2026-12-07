@@ -10,6 +10,13 @@ from apps.accounts.views import (
     LogoutView,
     RegisterView,
 )
+from apps.patients.care_views import (
+    AdultProfileView,
+    PatientClosureRequestView,
+    PatientRelationshipView,
+    ProfessionalRelationshipActionView,
+    ProfessionalRelationshipView,
+)
 from apps.patients.views import GuardianView, MinorDetailView, MinorListCreateView
 from apps.professionals.views import (
     OwnAvailabilityView,
@@ -25,6 +32,19 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/me/", CurrentUserView.as_view(), name="current-user"),
+    path("api/v1/me/patient/", AdultProfileView.as_view(), name="patient-self"),
+    path("api/v1/me/care-relationships/", PatientRelationshipView.as_view(), name="patient-care"),
+    path("api/v1/me/care-relationships/<int:pk>/request-closure/",
+         PatientClosureRequestView.as_view(), name="patient-care-closure"),
+    path("api/v1/me/care-relationships/<int:pk>/withdraw/",
+         PatientClosureRequestView.as_view(action="withdraw"), name="patient-care-withdraw"),
+    path("api/v1/me/professional/care-relationships/",
+         ProfessionalRelationshipView.as_view(), name="professional-care"),
+    path("api/v1/me/professional/care-relationships/<int:pk>/accept/",
+         ProfessionalRelationshipActionView.as_view(), name="professional-care-accept"),
+    path("api/v1/me/professional/care-relationships/<int:pk>/close/",
+         ProfessionalRelationshipActionView.as_view(action="close"),
+         name="professional-care-close"),
     path("api/v1/me/guardian/", GuardianView.as_view(), name="guardian-self"),
     path("api/v1/me/minors/", MinorListCreateView.as_view(), name="minor-list"),
     path("api/v1/me/minors/<int:pk>/", MinorDetailView.as_view(), name="minor-detail"),

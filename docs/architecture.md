@@ -1,12 +1,14 @@
 # NetNeuro — projeto integral do sistema
 
-Status: proposta de arquitetura funcional para validação do responsável pelo produto. Não representa funcionalidades já implementadas nem autorização para produção. Referência de execução: [`../plans/netneuro-completo.md`](../plans/netneuro-completo.md).
+Status: proposta de arquitetura funcional para validação do responsável pelo produto. Não representa autorização para produção; a tabela diferencia entregas e propostas. Referência de execução: [`../plans/netneuro-completo.md`](../plans/netneuro-completo.md). O detalhamento proposto do prontuário longitudinal e documentos está em [`clinical-record.md`](clinical-record.md); o vínculo adulto está implementado em [`care-relationships.md`](care-relationships.md), mas custódia e registros clínicos continuam pendentes.
 
 ## 1. Objetivo e fronteiras
 
 Planejar a plataforma inteira antes de continuar implementando telas isoladas: descoberta da profissional, agendamento, pagamento, atendimento, acompanhamento clínico, documentos e repasse. Construir por etapas verificáveis não significa lançar um produto incompleto: a liberação operacional exige os fluxos essenciais completos e os critérios de segurança atendidos.
 
 Públicos: paciente, profissional, operação administrativa e financeiro. Aprovação profissional não equivale a autorização clínica irrestrita. Administração e financeiro precisam de permissões separadas, não de um único acesso universal.
+
+Direção de interface reforçada pelo usuário: site público de divulgação/busca e contratação separado do portal profissional de trabalho assistencial. A separação de navegação entregue e as capacidades ainda pendentes estão em [`workspaces.md`](workspaces.md); ela não cria acesso indiscriminado a pacientes nem implementa o ciclo clínico.
 
 Mantém-se a arquitetura acordada: monólito modular no backend atual, interface no frontend atual e infraestrutura assíncrona existente. Não se propõe troca de stack, novos provedores ou microserviços. Django permanece autoridade das regras, dos dados e da autorização. Next.js apresenta e encaminha requisições; não decide se um atendimento pode ser visto, pago ou concluído.
 
@@ -18,7 +20,7 @@ Mantém-se a arquitetura acordada: monólito modular no backend atual, interface
 | Cadastro profissional | Perfil, aprovação administrativa e conferência manual do CRP | Onboarding completo, pendências e acompanhamento administrativo |
 | Descoberta | Catálogo e perfis publicados | Jornada até reserva real |
 | Agenda | Disponibilidade semanal/data e cálculo de horários | Disponibilidade mais consultas, bloqueios de reservas e conflitos transacionais |
-| Pacientes vinculados | Não implementada | Cadastro assistencial mínimo e vínculo autorizado por profissional |
+| Pacientes vinculados | Autocadastro adulto, solicitação, aceite e encerramento implementados | Custódia, registros clínicos e ativação de menores |
 | Responsável e menor | Cadastro separado e vínculo pendente implementados; sem login do menor | Verificação, autorização escrita e avaliação profissional antes do atendimento |
 | Atendimento | Não implementado | Consulta confirmada, sala privada, realização e desfecho |
 | Registros clínicos | Não implementados | Prontuário, evolução por sessão, finalização e adendos auditáveis |
@@ -55,7 +57,7 @@ Operação: revisão de cadastro, suporte a consultas e integrações, tratament
 
 ## 4. Módulos e propriedade dos dados — proposta
 
-Os nomes abaixo são fronteiras lógicas propostas, não um inventário de apps implementados. O incremento inicial de pacientes/responsáveis foi criado em `backend/apps/patients/`; não contém o módulo clínico nem vínculo profissional–paciente.
+Os nomes abaixo são fronteiras lógicas propostas, não um inventário de apps implementados. `backend/apps/patients/` contém cadastro de pacientes/responsáveis e o primeiro vínculo profissional–paciente adulto; não contém prontuário.
 
 | Módulo | Entidades principais | Responsabilidade exclusiva |
 | --- | --- | --- |
@@ -92,8 +94,8 @@ Fluxo proposto: horário disponível → reserva temporária com prazo → confi
 
 Proposta: preparação → sessão → desfecho operacional; evolução em rascunho → finalizada pela profissional → correção por adendo, sem reescrita silenciosa do original. São ciclos distintos: concluir atendimento não pode apagar ou finalizar automaticamente conteúdo clínico sem confirmação explícita.
 
-- Selecionar profissional no catálogo não concede acesso clínico. O marco de criação/ativação do vínculo precisa de decisão.
-- Encerrar vínculo impede novos atos conforme política; manutenção de acesso histórico depende das regras de guarda e continuidade a validar.
+- Selecionar profissional no catálogo não concede acesso clínico. Paciente solicita e profissional aceita para ativar o vínculo adulto.
+- A profissional encerra o acompanhamento, inclusive a pedido do paciente. O histórico do cuidado que prestou permanece consultável sem edição de registros finalizados; correções exigem adendos. O incremento atual implementa apenas o histórico administrativo do vínculo, não essas funções clínicas.
 - Toda leitura, exportação e alteração sensível deve verificar usuário, objeto e finalidade permitida.
 - Documentos clínicos exigem revisão e responsabilidade profissional; não serão emitidos automaticamente a partir de pagamento ou gerados por IA nesta proposta.
 
@@ -133,7 +135,7 @@ Cada módulo deve expor contrato de entrada/saída, estados, erros, permissões 
 1. Relatórios desejados: clínicos, operacionais/financeiros ou ambos? Quais documentos clínicos a plataforma precisa emitir?
 2. Confirmado atendimento online de menores com cadastros separados e fluxo definido em `minors-care.md`. Pendentes: método de verificação, mecanismo de autorização escrita, classificação/entrega de registros, procedimentos para múltiplos responsáveis e conflitos, acesso próprio do adolescente e validação jurídica/profissional, incluindo ECA Digital.
 3. Quem agenda: paciente, profissional em nome do paciente, operação? Como o paciente aceita um agendamento criado por terceiro?
-4. Quando nasce o vínculo clínico e quem pode encerrá-lo? Um paciente pode manter vários vínculos?
+4. Vínculo adulto nasce da solicitação aceita e é encerrado pela profissional, inclusive a pedido do paciente. A API permite pares com profissionais diferentes sem compartilhar histórico; política clínica de simultaneidade, reativação e transferência ainda requer definição.
 5. Prazo da reserva; cancelamento/remarcação; falta de paciente/profissional; reembolso; atrasos e disputas de conclusão.
 6. Relação entre mês atendido, competência da nota e pagamento no dia 5; nota atrasada/rejeitada; taxas e estornos.
 7. Provedores e custos autorizados; política de contato, sala e contingência em indisponibilidade.

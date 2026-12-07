@@ -16,7 +16,7 @@ export function SiteHeader() {
           <Link className="inline-flex min-h-11 items-center hover:text-primary" href="/#duvidas">Dúvidas</Link>
         </nav>
         <nav aria-label="Acesso às contas" className="ml-auto hidden items-center gap-6 text-sm font-bold text-primary lg:flex">
-          <Link className="inline-flex min-h-11 items-center hover:underline" href="/conta">Entrar</Link>
+          <Link className="inline-flex min-h-11 items-center hover:underline" href="/conta">Área do paciente</Link>
           <Link className="inline-flex min-h-12 items-center rounded-lg border border-primary/35 px-5 transition-colors hover:bg-secondary" href="/profissional">Sou psicóloga</Link>
         </nav>
         <MobileNavigation />

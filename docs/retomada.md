@@ -4,6 +4,10 @@ Atualizado em 07/12/2026, após o incremento de cadastro de responsável e menor
 
 ## Objetivo ativo
 
+Incremento de vínculo adulto autorizado e implementado: ver `docs/care-relationships.md`. Solicitação pelo paciente, aceite profissional, retirada pendente, pedido de encerramento e encerramento profissional com eventos transacionais. Novas telas `/conta/acompanhamentos` e `/profissional/pacientes`; migrações geradas, não aplicadas ao banco de desenvolvimento pelo agente. Menores e prontuário permanecem bloqueados. As decisões de encerramento, histórico próprio e proibição de apagar/sobrescrever finalizados foram incorporadas em `docs/clinical-record.md`; trechos históricos abaixo que as consideram pendentes estão superados por este parágrafo. Próximo incremento: especificar custódia e escopo dos registros antes de implementar prontuário com rascunho/finalização/adendos. Não implementar automaticamente.
+
+Incremento posterior em 07/12/2026: usuário autorizou melhorias usando as referências de experiência/prontuário. Skills adaptadas instaladas em `.opencode/skills/netneuro-experience-architecture/` e `.opencode/skills/netneuro-intelligent-clinical-record/`, carregamento confirmado. Funções profissionais existentes foram separadas entre `/profissional` (visão geral), `/profissional/agenda`, `/profissional/perfil` e `/profissional/cadastro`. Cadastro familiar movido para `/conta/menores`, mantendo entrada em `/conta`. Contratos backend inalterados; não há prontuário funcional. `docs/clinical-record.md` registra o desenho longitudinal e bloqueios de vínculo/custódia; ativação, encerramento e acesso histórico precisam de decisão antes de conceder acesso clínico. Não conectar IA ou criar pacientes globais. Lint/typecheck/build, 14 testes SSR/HTTP e 8 de calendário passaram; QA Chromium sintético desktop/celular descrito em `docs/workspaces.md`. Não houve migração, commit ou deploy neste incremento.
+
 Projetar a plataforma inteira, e não apenas cadastro e agenda: paciente, responsável por menor, profissional, operação e financeiro; jornada do agendamento até atendimento, prontuário, documentos/relatórios e repasse. Construção incremental, preservando o projeto existente.
 
 ## Fontes de verdade
@@ -19,6 +23,8 @@ Projetar a plataforma inteira, e não apenas cadastro e agenda: paciente, respon
 - `docs/ai-tooling.md`: configuração das ferramentas e skill de CRP.
 
 ## Estado na pausa
+
+**Atualização de direção:** usuário reforçou a separação entre site público/paciente (descoberta, futuro agendamento/pagamento) e portal profissional (agenda, pacientes vinculados e futura clínica). `/profissional` agora tem cabeçalho/rodapé próprios, sem navegação promocional; formulários identificam seu público. Detalhes em `docs/workspaces.md`. Não houve implementação de prontuário, reservas, pagamentos ou liberação de pacientes para profissionais. O usuário informou que já aplicou as migrações do cadastro inicial; isso não foi novamente inspecionado no banco.
 
 **Já existente, conforme entregas anteriores:** contas/sessão, cadastro e revisão de profissionais, catálogo público, preferências e disponibilidade; calendário privado semanal/diário em `/profissional`. Os blocos são disponibilidade, não consultas reservadas. Revalidar esses fluxos antes de mudanças que os afetem.
 

@@ -3,8 +3,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { ProfessionalWorkspace } from '@/components/professional-workspace'
+import { ProfessionalWorkspace, type ProfessionalSection } from '@/components/professional-workspace'
 import { FamilyWorkspace } from '@/components/family-workspace'
+import { CareWorkspace, type CareProfessional } from '@/components/care-workspace'
 import { requestSession, responseError } from '@/lib/session-api'
 
 type Account = {
@@ -20,7 +21,12 @@ const labels: Record<string, string> = {
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',
 }
 
-export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' | 'professional' }) {
+export function AccountAccess({ audience = 'patient', professionalSection = 'overview', patientSection = 'overview', careProfessional }: {
+  audience?: 'patient' | 'professional'
+  professionalSection?: ProfessionalSection
+  patientSection?: 'overview' | 'family' | 'care'
+  careProfessional?: CareProfessional
+}) {
   const [account, setAccount] = useState<Account | null>(null)
   const [loading, setLoading] = useState(true)
   const [available, setAvailable] = useState(false)
@@ -111,17 +117,29 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
               {account.role === 'professional' ? 'Abrir minha área profissional' : 'Abrir minha área de paciente e responsável'}
             </Link>
           </div> : audience === 'patient' ? <div className="mb-4">
+            <nav aria-label="Seções da área do paciente" className="my-5 flex flex-wrap gap-2 text-sm">
+              <Link href="/conta" aria-current={patientSection === 'overview' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Início</Link>
+              <Link href="/conta/acompanhamentos" aria-current={patientSection === 'care' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Meus acompanhamentos</Link>
+              <Link href="/conta/menores" aria-current={patientSection === 'family' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Menores sob minha responsabilidade</Link>
+            </nav>
+            {patientSection === 'overview' && <>
             <p className="!text-foreground">Sua conta está ativa. Explore o catálogo para conhecer as profissionais.</p>
             <Link href="/psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Encontrar minha psicóloga</Link>
             <p className="text-sm !text-foreground">Agendamento e histórico de consultas ainda estão em implantação. Não há consultas reais nesta área.</p>
+            </>}
           </div> : null}
-          {matchingAudience && audience === 'patient' && <FamilyWorkspace key={account.id} account={account} />}
+          {matchingAudience && audience === 'patient' && patientSection === 'family' && <FamilyWorkspace key={account.id} account={account} />}
+          {matchingAudience && audience === 'patient' && patientSection === 'care' && (account.role === 'patient'
+            ? <CareWorkspace key={account.id} audience="patient" professional={careProfessional} />
+            : <p className="my-5 !text-foreground">O fluxo atual de acompanhamento é exclusivo para o próprio paciente adulto. Atendimento de menores permanece bloqueado até a verificação de responsabilidade e autorização escrita.</p>)}
           {!professionalWorkspace && <Button className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button>}
-          {account.role === 'professional' && audience === 'professional' && <ProfessionalWorkspace />}
+          {account.role === 'professional' && audience === 'professional' && <ProfessionalWorkspace section={professionalSection} />}
         </>
       ) : (
         <>
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">{register ? 'Criar conta' : 'Entrar'}</h2>
+          <h2 className="mb-6 text-xl font-semibold tracking-tight">{audience === 'professional'
+            ? register ? 'Cadastrar perfil profissional' : 'Entrar no portal profissional'
+            : register ? 'Criar conta de paciente ou responsável' : 'Entrar na área do paciente'}</h2>
           <form onSubmit={submit} className="space-y-4" key={register ? 'register' : 'login'}>
             <fieldset disabled={busy} className="space-y-4">
               <legend className="sr-only">{register ? 'Dados para cadastro' : 'Dados de acesso'}</legend>
@@ -158,11 +176,6 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
             onClick={() => { setRegister(!register); setError(''); setMessage('') }}>
             {register ? 'Já tenho conta. Entrar' : 'Ainda não tenho conta. Cadastrar'}
           </Button>
-          <p className="mt-4 text-center text-sm !text-foreground">
-            <Link href={audience === 'patient' ? '/profissional' : '/conta'} className="inline-flex min-h-11 items-center underline">
-              {audience === 'patient' ? 'Sou psicóloga: acessar área profissional' : 'Sou paciente ou responsável: acessar minha conta'}
-            </Link>
-          </p>
         </>
       )}
     </section>

@@ -14,6 +14,11 @@ class Patient(models.Model):
     full_name = models.CharField("nome completo", max_length=150)
     birth_date = models.DateField("nascimento")
     created_at = models.DateTimeField(auto_now_add=True)
+    # Somente autocadastro adulto explícito; registros de menores permanecem sem conta.
+    account = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="patient_profile",
+    )
 
 
 class Responsibility(models.Model):
@@ -35,4 +40,66 @@ class Responsibility(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(
             fields=("guardian", "patient"), name="unique_guardian_patient",
+        )]
+
+
+class CareRelationship(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Aguardando aceite"
+        ACTIVE = "active", "Ativo"
+        CLOSED = "closed", "Encerrado"
+        WITHDRAWN = "withdrawn", "Solicitação retirada"
+
+    class ClosureReason(models.TextChoices):
+        PATIENT_REQUEST = "patient_request", "Solicitação do paciente"
+        PROFESSIONAL_DECISION = "professional_decision", "Decisão profissional"
+
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT)
+    professional = models.ForeignKey("professionals.Professional", on_delete=models.PROTECT)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    activated_at = models.DateTimeField(null=True, blank=True)
+    closure_requested_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closure_reason = models.CharField(max_length=24, choices=ClosureReason.choices, blank=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(fields=("patient", "professional"), name="unique_care_pair"),
+            models.CheckConstraint(condition=(
+                models.Q(status__in=["pending", "withdrawn"],
+                         activated_at__isnull=True, closed_at__isnull=True,
+                         closure_requested_at__isnull=True, closure_reason="")
+                | models.Q(status="active", activated_at__isnull=False, closed_at__isnull=True,
+                           closure_reason="")
+                | (models.Q(status="closed", activated_at__isnull=False, closed_at__isnull=False)
+                   & models.Q(closure_reason__in=["patient_request", "professional_decision"]))
+            ), name="care_state_consistent"),
+            models.CheckConstraint(condition=(
+                ~models.Q(closure_reason="patient_request")
+                | models.Q(closure_requested_at__isnull=False)
+            ), name="care_patient_closure_requires_request"),
+        ]
+
+
+class CareEvent(models.Model):
+    class Kind(models.TextChoices):
+        REQUESTED = "requested", "Solicitado"
+        ACCEPTED = "accepted", "Aceito"
+        CLOSURE_REQUESTED = "closure_requested", "Encerramento solicitado"
+        CLOSED = "closed", "Encerrado"
+        WITHDRAWN = "withdrawn", "Solicitação retirada"
+
+    relationship = models.ForeignKey(
+        CareRelationship, on_delete=models.PROTECT, related_name="events",
+    )
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=24, choices=Kind.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        constraints = [models.UniqueConstraint(
+            fields=("relationship", "kind"), name="unique_care_transition_event",
         )]

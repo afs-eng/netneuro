@@ -175,12 +175,66 @@ test('paciente, profissional e protótipo têm entradas distintas', async () => 
   assert.match(await html('/profissional'), /Área da psicóloga/)
   assert.match(await html('/demonstracao'), /Protótipo fictício, separado das contas reais/)
   assert.match(await html('/demonstracao'), /class="prototype-scope"/)
-  for (const path of ['/conta', '/profissional', '/psicologas/1']) {
+  for (const path of ['/conta', '/psicologas/1']) {
     const page = await html(path)
     assert.match(page, /Pular para o conteúdo/)
     assert.match(page, /id="main-content"/)
     assert.match(page, /aria-label="Para pacientes"/)
   }
+})
+
+test('portal profissional não reutiliza navegação e rodapé de pacientes', async () => {
+  const professional = await html('/profissional')
+  assert.match(professional, /Portal profissional/)
+  assert.match(professional, /Ambiente de trabalho da psicóloga/)
+  assert.match(professional, /Pular para o conteúdo/)
+  assert.match(professional, /id="main-content"/)
+  assert.doesNotMatch(professional, /aria-label="Navegação principal"/)
+  assert.doesNotMatch(professional, /aria-label="Para pacientes"/)
+  assert.doesNotMatch(professional, /aria-label="Para profissionais"/)
+  assert.doesNotMatch(professional, /Como funciona/)
+  assert.match(await html('/psicologas'), /aria-label="Navegação principal"/)
+  assert.match(await html('/conta'), /Área do paciente e responsável/)
+})
+
+test('funções profissionais têm páginas próprias sem marketing ou dados privados no SSR', async () => {
+  for (const [path, title] of [
+    ['/profissional/agenda', 'Minha agenda'],
+    ['/profissional/perfil', 'Meu perfil profissional'],
+    ['/profissional/cadastro', 'Situação do cadastro'],
+    ['/profissional/pacientes', 'Meus pacientes'],
+  ]) {
+    const response = await fetch(`${origin}${path}`)
+    assert.equal(response.status, 200)
+    const page = await response.text()
+    assert.match(page, new RegExp(`<h1[^>]*>${title}</h1>`))
+    assert.match(page, /Portal profissional/)
+    assert.match(page, /Consultando sessão/)
+    assert.doesNotMatch(page, /aria-label="Navegação principal"/)
+    assert.doesNotMatch(page, /Editar perfil profissional|Nome público|teste_psicologa/)
+  }
+})
+
+test('cadastro de menores possui entrada própria e não declara elegibilidade clínica', async () => {
+  const response = await fetch(`${origin}/conta/menores`)
+  assert.equal(response.status, 200)
+  const page = await response.text()
+  assert.match(page, /Menores sob minha responsabilidade/)
+  assert.match(page, /Voltar à minha conta/)
+  assert.match(page, /O cadastro não libera atendimento nem acesso clínico/)
+  assert.match(page, /Consultando sessão/)
+  assert.doesNotMatch(page, /Portal profissional/)
+})
+
+test('acompanhamentos preserva escolha pública sem expor pacientes no SSR', async () => {
+  const page = await html('/conta/acompanhamentos?profissional=1')
+  assert.match(page, /Meus acompanhamentos/)
+  assert.match(page, /Profissional escolhida/)
+  assert.match(page, /Psicóloga Fictícia 01/)
+  assert.match(page, /Consultando sessão/)
+  assert.doesNotMatch(page, /Paciente fictício|Histórico do vínculo/)
+  assert.match(await html('/conta/acompanhamentos?profissional=invalid'), /Não foi possível selecionar/)
+  assert.match(await html('/psicologas/1'), /href="\/conta\/acompanhamentos\?profissional=1"/)
 })
 
 test('agenda pública renderiza horários no servidor com navegação por data', async () => {

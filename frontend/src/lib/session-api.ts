@@ -3,6 +3,9 @@ type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
   | '/api/v1/me/professional/scheduling/'
   | '/api/v1/me/professional/availability/'
   | '/api/v1/me/guardian/' | '/api/v1/me/minors/'
+  | '/api/v1/me/patient/' | '/api/v1/me/care-relationships/'
+  | `/api/v1/me/care-relationships/${number}/${'request-closure' | 'withdraw'}/`
+  | `/api/v1/me/professional/care-relationships/${number}/${'accept' | 'close'}/`
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 

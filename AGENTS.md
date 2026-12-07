@@ -29,6 +29,8 @@ Carregue as skills locais relevantes antes de tarefas especializadas:
 - `netneuro-security`: dados sensíveis, arquivos, autenticação e revisão de segurança.
 - `netneuro-payments`: pagamentos, webhooks, notas e repasses.
 - `netneuro-crp-verification`: fontes oficiais de CRP, revisão cadastral, identidade, evidências e revalidação; não habilita automação nem altera elegibilidade sem escopo aprovado.
+- `netneuro-experience-architecture`: separação das jornadas e navegação; preserva funções reais e contratos existentes, sem implementar módulos inteiros automaticamente.
+- `netneuro-intelligent-clinical-record`: prontuário longitudinal e documentos; exige definição de vínculo/custódia antes de conceder acesso e não autoriza IA externa.
 
 Use Context7 para dúvidas de APIs e versões de bibliotecas; consulte a documentação oficial se houver lacunas. Envie apenas perguntas técnicas genéricas, nunca código proprietário, dados de usuários ou segredos. Registros de ferramentas externas também podem reter as consultas.
 
