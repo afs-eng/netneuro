@@ -57,12 +57,19 @@ export function ProfessionalWorkspace() {
   </div>
   if (!profile) return <p role="status" className="mt-6 !text-foreground">Carregando seu perfil profissional…</p>
 
-  return <div className="mt-8 border-t border-border pt-6">
-    <nav aria-label="Seções da área profissional" className="mb-7 flex flex-wrap gap-2 border-b border-border pb-5 text-sm">
-      <a href="#situacao" className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Situação do cadastro</a>
+  return <div className="mt-5 border-t border-border pt-4">
+    <nav aria-label="Seções da área profissional" className="mb-4 flex flex-wrap gap-2 text-sm">
+      <a href="#minha-agenda" className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Minha agenda</a>
       <a href="#meu-perfil" className="inline-flex min-h-11 items-center rounded-md px-4 hover:bg-secondary">Meu perfil</a>
-      <a href="#minha-agenda" className="inline-flex min-h-11 items-center rounded-md px-4 hover:bg-secondary">Minha agenda</a>
+      <a href="#situacao" className="inline-flex min-h-11 items-center rounded-md px-4 hover:bg-secondary">Situação do cadastro</a>
     </nav>
+    <div id="minha-agenda">
+      <ProfessionalAvailabilityEditor suspended={profile.review_status === 'suspended'} />
+      <details className="mt-4 mb-8 rounded-xl border border-border px-5">
+        <summary className="min-h-14 py-4 text-sm font-semibold">Duração dos atendimentos e intervalo</summary>
+        <div className="pb-6"><ProfessionalSchedulingPreferences suspended={profile.review_status === 'suspended'} /></div>
+      </details>
+    </div>
     <section id="situacao" aria-labelledby="review-title" className="rounded-xl bg-secondary/70 p-5">
       <h3 id="review-title" className="!text-lg">Situação do cadastro</h3>
       <p className="my-3 font-semibold !text-primary">{reviewLabels[profile.review_status] || 'Situação não disponível'}</p>
@@ -85,12 +92,6 @@ export function ProfessionalWorkspace() {
         : editing ? <ProfessionalProfileEditor profile={profile} onSaved={finishEditing} onCancel={() => finishEditing()} />
           : <Button ref={editButton} type="button" variant="outline" className="mt-5 min-h-11" onClick={() => { setMessage(''); setEditing(true) }}>Editar perfil profissional</Button>}
     </section>
-    <div id="minha-agenda" className="mt-8 border-t border-border pt-6">
-      <h3 className="text-lg font-semibold">Minha agenda</h3>
-      <p className="mt-2 text-sm text-muted-foreground">Defina a duração, o intervalo e os períodos em que pode atender. Estas configurações não alteram a aprovação do perfil.</p>
-      <ProfessionalSchedulingPreferences suspended={profile.review_status === 'suspended'} />
-      <ProfessionalAvailabilityEditor suspended={profile.review_status === 'suspended'} />
-    </div>
     <section className="mt-8 border-t border-border pt-6" aria-labelledby="work-title">
       <h3 id="work-title" className="!text-lg">Seu espaço de trabalho</h3>
       <p className="text-sm !text-foreground">Esta área está sendo construída. Nenhum atendimento real pode ser realizado por aqui ainda.</p>

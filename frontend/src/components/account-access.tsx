@@ -88,8 +88,10 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
     </label>
   }
 
+  const professionalWorkspace = account?.role === 'professional' && audience === 'professional'
+
   return (
-    <section className="mt-7 rounded-2xl border border-border bg-white p-5 shadow-sm sm:p-8" aria-label="Acesso à conta" aria-busy={busy || loading}>
+    <section className={professionalWorkspace ? 'mt-7 min-w-0' : `mt-7 rounded-2xl border border-border bg-white p-5 shadow-sm sm:p-8${audience === 'professional' ? ' mx-auto max-w-3xl' : ''}`} aria-label="Acesso à conta" aria-busy={busy || loading}>
       <div id="account-feedback">
         {error && <p role="alert" className="!text-destructive">{error}</p>}
         {message && <p role="status" className="!text-foreground">{message}</p>}
@@ -98,8 +100,8 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
         <Button onClick={() => window.location.reload()}>Tentar novamente</Button>
       ) : account ? (
         <>
-          <h2 className="!text-xl">Olá, {account.first_name}.</h2>
-          <p className="break-words !text-foreground">{account.email}</p>
+          {professionalWorkspace ? <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="!text-lg">Olá, {account.first_name}.</h2><p className="break-words text-sm text-muted-foreground">{account.email}</p></div><Button variant="outline" className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button></div>
+            : <><h2 className="!text-xl">Olá, {account.first_name}.</h2><p className="break-words !text-foreground">{account.email}</p></>}
           {account.role !== audience ? <div className="mb-4">
             <p className="!text-foreground">Você entrou com uma conta de {account.role === 'professional' ? 'profissional' : 'paciente'}. Os espaços são separados.</p>
             <Link href={account.role === 'professional' ? '/profissional' : '/conta'} className="inline-flex min-h-11 items-center font-semibold underline">
@@ -110,7 +112,7 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
             <Link href="/psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Encontrar minha psicóloga</Link>
             <p className="text-sm !text-foreground">Agendamento e histórico de consultas ainda estão em implantação. Não há consultas reais nesta área.</p>
           </div> : null}
-          <Button className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button>
+          {!professionalWorkspace && <Button className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button>}
           {account.role === 'professional' && audience === 'professional' && <ProfessionalWorkspace />}
         </>
       ) : (

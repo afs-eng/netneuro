@@ -9,6 +9,7 @@
     "start": "npm run start --workspace frontend",
     "typecheck": "npm run typecheck --workspace frontend",
     "test:public": "node --test frontend/tests/public-site.test.mjs",
+    "test:calendar": "node --test frontend/tests/professional-calendar.test.mjs",
     "lint": "npm run lint --workspace frontend"
   }
 }
