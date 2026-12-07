@@ -2,6 +2,7 @@ type AuthAction = 'register' | 'login' | 'logout'
 type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
   | '/api/v1/me/professional/scheduling/'
   | '/api/v1/me/professional/availability/'
+  | '/api/v1/me/guardian/' | '/api/v1/me/minors/'
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
@@ -12,6 +13,7 @@ const labels: Record<string, string> = {
   session_duration_minutes: 'Duração do atendimento', break_minutes: 'Intervalo',
   weekly: 'Rotina semanal', exceptions: 'Exceções', windows: 'Faixas',
   start: 'Início', end: 'Fim', weekday: 'Dia da semana', date: 'Data',
+  birth_date: 'Data de nascimento', full_name: 'Nome completo', relationship: 'Vínculo declarado',
 }
 
 function validationMessages(value: unknown, path: string[] = []): string[] {

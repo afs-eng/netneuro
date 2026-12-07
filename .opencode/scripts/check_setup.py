@@ -12,6 +12,7 @@ SKILLS = (
     "netneuro-testing",
     "netneuro-security",
     "netneuro-payments",
+    "netneuro-crp-verification",
 )
 
 
@@ -56,7 +57,11 @@ def main() -> None:
         frontmatter = content.split("---", 2)[1]
         require(bool(re.search(r"^description: .+", frontmatter, re.M)), f"Sem descrição: {skill}.")
         require(skill in agents, f"Skill ausente em AGENTS.md: {skill}.")
-    print("OK: JSON, 3 MCPs, 6 skills e guardrails locais. Não testa conexão ou navegador.")
+    crp_reference = (
+        ROOT / ".opencode/skills/netneuro-crp-verification/references/implementation.md"
+    )
+    require(crp_reference.is_file(), "Falta guia de implementação da skill de CRP.")
+    print(f"OK: JSON, 3 MCPs, {len(SKILLS)} skills e guardrails locais. Não testa conexão ou navegador.")
 
 
 if __name__ == "__main__":

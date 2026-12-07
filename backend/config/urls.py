@@ -10,6 +10,7 @@ from apps.accounts.views import (
     LogoutView,
     RegisterView,
 )
+from apps.patients.views import GuardianView, MinorDetailView, MinorListCreateView
 from apps.professionals.views import (
     OwnAvailabilityView,
     OwnProfessionalView,
@@ -24,6 +25,9 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/me/", CurrentUserView.as_view(), name="current-user"),
+    path("api/v1/me/guardian/", GuardianView.as_view(), name="guardian-self"),
+    path("api/v1/me/minors/", MinorListCreateView.as_view(), name="minor-list"),
+    path("api/v1/me/minors/<int:pk>/", MinorDetailView.as_view(), name="minor-detail"),
     path("api/v1/me/professional/", OwnProfessionalView.as_view(), name="professional-self"),
     path("api/v1/me/professional/scheduling/", OwnSchedulingPreferencesView.as_view(),
          name="professional-scheduling"),

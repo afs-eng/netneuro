@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { ProfessionalWorkspace } from '@/components/professional-workspace'
+import { FamilyWorkspace } from '@/components/family-workspace'
 import { requestSession, responseError } from '@/lib/session-api'
 
 type Account = {
@@ -11,7 +12,7 @@ type Account = {
   first_name: string
   last_name: string
   email: string
-  role: 'patient' | 'professional'
+  role: 'patient' | 'guardian' | 'professional'
 }
 
 const labels: Record<string, string> = {
@@ -57,7 +58,7 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
         setRegister(false)
         setMessage(audience === 'professional'
           ? 'Cadastro profissional criado e aguardando revisão. Entre com seu nome de usuário e senha.'
-          : 'Conta de paciente criada. Entre com seu nome de usuário e senha.')
+          : 'Conta criada. Entre com seu nome de usuário e senha.')
       } else setAccount(await response.json())
     } catch (error) {
       setError(error instanceof Error && !(error instanceof TypeError)
@@ -89,6 +90,8 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
   }
 
   const professionalWorkspace = account?.role === 'professional' && audience === 'professional'
+  const matchingAudience = audience === 'professional'
+    ? account?.role === 'professional' : account?.role === 'patient' || account?.role === 'guardian'
 
   return (
     <section className={professionalWorkspace ? 'mt-7 min-w-0' : `mt-7 rounded-2xl border border-border bg-white p-5 shadow-sm sm:p-8${audience === 'professional' ? ' mx-auto max-w-3xl' : ''}`} aria-label="Acesso à conta" aria-busy={busy || loading}>
@@ -102,16 +105,17 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
         <>
           {professionalWorkspace ? <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="!text-lg">Olá, {account.first_name}.</h2><p className="break-words text-sm text-muted-foreground">{account.email}</p></div><Button variant="outline" className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button></div>
             : <><h2 className="!text-xl">Olá, {account.first_name}.</h2><p className="break-words !text-foreground">{account.email}</p></>}
-          {account.role !== audience ? <div className="mb-4">
-            <p className="!text-foreground">Você entrou com uma conta de {account.role === 'professional' ? 'profissional' : 'paciente'}. Os espaços são separados.</p>
+          {!matchingAudience ? <div className="mb-4">
+            <p className="!text-foreground">Você entrou com uma conta de {account.role === 'professional' ? 'profissional' : account.role === 'guardian' ? 'responsável' : 'paciente'}. Os espaços são separados.</p>
             <Link href={account.role === 'professional' ? '/profissional' : '/conta'} className="inline-flex min-h-11 items-center font-semibold underline">
-              {account.role === 'professional' ? 'Abrir minha área profissional' : 'Abrir minha área de paciente'}
+              {account.role === 'professional' ? 'Abrir minha área profissional' : 'Abrir minha área de paciente e responsável'}
             </Link>
           </div> : audience === 'patient' ? <div className="mb-4">
-            <p className="!text-foreground">Sua conta de paciente está ativa. Explore o catálogo para conhecer as profissionais.</p>
+            <p className="!text-foreground">Sua conta está ativa. Explore o catálogo para conhecer as profissionais.</p>
             <Link href="/psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Encontrar minha psicóloga</Link>
             <p className="text-sm !text-foreground">Agendamento e histórico de consultas ainda estão em implantação. Não há consultas reais nesta área.</p>
           </div> : null}
+          {matchingAudience && audience === 'patient' && <FamilyWorkspace key={account.id} account={account} />}
           {!professionalWorkspace && <Button className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button>}
           {account.role === 'professional' && audience === 'professional' && <ProfessionalWorkspace />}
         </>
@@ -126,8 +130,16 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
                 {field('first_name', 'text', 'given-name')}
                 {field('last_name', 'text', 'family-name')}
                 {field('email', 'email', 'email', 254)}
-                <input type="hidden" name="role" value={audience} />
-                <p className="text-sm !text-foreground">Cadastro de {audience === 'professional' ? 'profissional de psicologia' : 'paciente'}.</p>
+                {audience === 'professional' ? <input type="hidden" name="role" value="professional" /> : (
+                  <label className="block text-sm font-medium" htmlFor="role">Como deseja começar?
+                    <select className={inputClass} id="role" name="role" defaultValue="patient">
+                      <option value="patient">Quero atendimento para mim</option>
+                      <option value="guardian">Sou responsável por um menor</option>
+                    </select>
+                    <span className="mt-2 block text-sm font-normal">Ser responsável não cria um cadastro de paciente para você. Contas de pacientes também podem cadastrar menores.</span>
+                  </label>
+                )}
+                {audience === 'professional' && <p className="text-sm !text-foreground">Cadastro de profissional de psicologia.</p>}
                 {audience === 'professional' && <>
                   {field('crp', 'text', 'off', 20)}
                   <p className="text-sm !text-foreground">Formato do CRP: 06/123456. Este cadastro não verifica o registro no conselho.</p>
@@ -148,7 +160,7 @@ export function AccountAccess({ audience = 'patient' }: { audience?: 'patient' |
           </Button>
           <p className="mt-4 text-center text-sm !text-foreground">
             <Link href={audience === 'patient' ? '/profissional' : '/conta'} className="inline-flex min-h-11 items-center underline">
-              {audience === 'patient' ? 'Sou psicóloga: acessar área profissional' : 'Sou paciente: acessar minha conta'}
+              {audience === 'patient' ? 'Sou psicóloga: acessar área profissional' : 'Sou paciente ou responsável: acessar minha conta'}
             </Link>
           </p>
         </>

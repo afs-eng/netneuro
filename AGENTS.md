@@ -4,6 +4,7 @@
 
 - Comunique-se em português brasileiro. Diferencie protótipo, funcionalidade implementada e integração pendente.
 - Leia `README.md` e os arquivos afetados antes de alterar código. Preserve trabalho existente.
+- Ao retomar o projeto entre sessões, consulte `docs/retomada.md` e confirme seu estado contra os arquivos atuais; o resumo não substitui as regras deste arquivo nem autoriza execução automática.
 - Não instale novas stacks, troque provedores, execute ações destrutivas, publique ou faça deploy sem autorização.
 - Não inicie subagentes automaticamente. Delegue somente quando o usuário solicitar explicitamente.
 - O diretório `aux/` contém material de referência com dados pessoais e clínicos. Não o abra por rotina, não o publique, não crie fixtures a partir dele e não o envie a MCPs ou serviços externos. Solicite autorização específica se for necessário analisá-lo.
@@ -27,6 +28,7 @@ Carregue as skills locais relevantes antes de tarefas especializadas:
 - `netneuro-testing`: testes automatizados e exploração com Playwright.
 - `netneuro-security`: dados sensíveis, arquivos, autenticação e revisão de segurança.
 - `netneuro-payments`: pagamentos, webhooks, notas e repasses.
+- `netneuro-crp-verification`: fontes oficiais de CRP, revisão cadastral, identidade, evidências e revalidação; não habilita automação nem altera elegibilidade sem escopo aprovado.
 
 Use Context7 para dúvidas de APIs e versões de bibliotecas; consulte a documentação oficial se houver lacunas. Envie apenas perguntas técnicas genéricas, nunca código proprietário, dados de usuários ou segredos. Registros de ferramentas externas também podem reter as consultas.
 

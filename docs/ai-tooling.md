@@ -5,11 +5,11 @@
 Configuração local para OpenCode V2, sem alterar modelos, provedores, chaves ou configuração global. Não adiciona IA ao atendimento clínico e não autoriza envio de dados de pacientes a serviços externos.
 
 - `AGENTS.md`: arquitetura, regras comerciais, segurança e comandos de verificação.
-- `.opencode/skills/*/SKILL.md`: seis workflows especializados, escritos para este projeto e carregados sob demanda.
+- `.opencode/skills/*/SKILL.md`: sete workflows especializados, adaptados a este projeto e carregados sob demanda.
 - `opencode.json`: MCPs e permissões locais.
 - `.opencode/playwright.json`: navegador isolado e preferências de teste.
 
-Não foram instalados pacotes de skills de terceiros, plugins ou agentes autônomos. Skills são instruções, não modelos adicionais, certificações ou garantias de qualidade.
+Não foram instalados pacotes externos, plugins ou agentes autônomos. A skill de CRP foi adaptada de material local indicado pelo usuário. Skills são instruções, não modelos adicionais, certificações ou garantias de qualidade.
 
 ## Skills disponíveis
 
@@ -21,6 +21,17 @@ Não foram instalados pacotes de skills de terceiros, plugins ou agentes autôno
 | `netneuro-testing` | Testes da API e exploração pelo navegador |
 | `netneuro-security` | Autenticação, arquivos, privacidade e dados clínicos |
 | `netneuro-payments` | Recebimentos, webhooks, notas e repasses |
+| `netneuro-crp-verification` | Descoberta de API oficial, revisão manual de CRP, identidade e histórico de verificações |
+
+### Verificação de CRP
+
+A skill `netneuro-crp-verification` foi adaptada do arquivo indicado pelo usuário em `aux/netneuro-crp-verification-opencode/`, preservado sem alterações. A instalação ativa está em `.opencode/skills/netneuro-crp-verification/`, com guia de implementação em `references/implementation.md`.
+
+Utilidade: evita confundir estatísticas com consulta individual, separa registro/identidade/aprovação e orienta revisão manual, evidências, tratamento de falhas e testes. O contrato CRP 01 examinado na conversa não documentou busca individual; isso não prova inexistência de outras APIs. A integração automática continua não implementada.
+
+A adaptação retirou a ordem de implementar o módulo inteiro ao carregar a skill, a suposição de hospedagem Render/Vercel e o cron alternativo. Prazos 7/14/3 dias, selo, múltiplas inscrições e bloqueio por vencimento não viraram políticas ativas. Não foram criados endpoints, tabelas, tarefas, variáveis ou verificações reais de profissionais.
+
+Exemplo de uso: `Use @netneuro-crp-verification para propor um incremento de revisão administrativa auditável, sem alterar a publicação atual.` Pedir configuração ou análise da skill não autoriza executar o módulo descrito no material de referência.
 
 O OpenCode descobre as skills pelo diretório `.opencode/skills/`. Você pode pedir explicitamente, por exemplo:
 

@@ -2,7 +2,13 @@
 
 Base de uma plataforma de psicologia online: pacientes escolhem uma profissional, agendam e acessam o atendimento na própria plataforma. **Ainda é uma base de desenvolvimento, não um sistema pronto para operar.**
 
+Para continuar o trabalho entre sessões, consulte [`docs/retomada.md`](docs/retomada.md): estado da entrega, decisões pendentes e próximo incremento recomendado.
+
 ## Stack
+
+O projeto funcional integral e suas pendências estão em [`docs/architecture.md`](docs/architecture.md). O plano de construção está em [`plans/netneuro-completo.md`](plans/netneuro-completo.md), com vocabulário em [`GLOSSARY.md`](GLOSSARY.md). São propostas para validação, não uma declaração de que os módulos já existem.
+
+O fluxo para menores está em [`docs/minors-care.md`](docs/minors-care.md). O [cadastro separado de responsável e menor](docs/patient-registration.md) foi implementado, com vínculo pendente e sem login do menor. Verificação, autorização escrita, avaliação profissional e acesso ao prontuário continuam pendentes.
 
 | Camada | Tecnologias |
 | --- | --- |
@@ -83,7 +89,7 @@ Acesse http://localhost:3000. O site público é voltado a pacientes e carrega a
 | `/` | Apresentação para pacientes, busca e temas; composição roxo/lavanda baseada no modelo V5 |
 | `/psicologas` | Catálogo de psicólogas publicadas, filtros, paginação e agenda mensal ao lado de cada perfil |
 | `/psicologas/{id}` | Perfil público, calendário mensal e consulta por data; ainda sem reserva |
-| `/conta` | Cadastro/login de paciente e acesso à própria conta |
+| `/conta` | Cadastro/login de paciente ou responsável; cadastro separado de menores e acompanhamento do vínculo pendente |
 | `/profissional` | Cadastro/login profissional, dados do próprio perfil e situação da análise |
 | `/demonstracao` | Protótipo anterior, com perfis e operações fictícias; não depende da API |
 
@@ -105,13 +111,16 @@ Para cadastro/login pelo frontend, o backend confia em `http://localhost:3000` e
 | GET | `/api/v1/professionals/` | Público; apenas aprovadas, CRP verificado e conta ativa de profissional |
 | GET | `/api/v1/professionals/{id}/` | Público, com as mesmas restrições |
 | GET | `/api/v1/me/` | Autenticado; dados básicos da própria conta |
+| GET/POST | `/api/v1/me/guardian/` | Próprios dados de responsável; criação com CSRF, sem verificação automática |
+| GET/POST | `/api/v1/me/minors/` | Próprios cadastros de menores; criação com CSRF e vínculo sempre pendente |
+| GET | `/api/v1/me/minors/{id}/` | Somente o vínculo da própria conta, enquanto menor; sem acesso clínico |
 | GET | `/api/v1/me/professional/` | Profissional autenticada; somente seu perfil, incluindo situação da revisão; sem cache |
 | PATCH | `/api/v1/me/professional/` | Próprio perfil, com CSRF e versão atual; alterações voltam para análise |
 | GET/PATCH | `/api/v1/me/professional/scheduling/` | Preferências da própria profissional; escrita com CSRF e versão atual |
 | GET/PATCH | `/api/v1/me/professional/availability/` | Rotina semanal e exceções da própria profissional; escrita com CSRF e versão |
 | GET | `/api/v1/professionals/{id}/availability/` | Horários calculados de profissional publicada; sem dados de pacientes |
 | GET | `/api/v1/auth/csrf/` | Público; prepara cookie e token CSRF, sem cache |
-| POST | `/api/v1/auth/register/` | Público com CSRF; cadastro de paciente ou profissional pendente |
+| POST | `/api/v1/auth/register/` | Público com CSRF; cadastro de paciente, responsável ou profissional pendente |
 | POST | `/api/v1/auth/login/` | Público com CSRF; usuário/senha e cookie de sessão HttpOnly |
 | POST | `/api/v1/auth/logout/` | Com CSRF; encerra a sessão, sem aceitar GET |
 
@@ -125,7 +134,7 @@ Em **Preferências de agenda**, cada profissional escolhe a duração (50–60 m
 
 Em **Minha disponibilidade**, a profissional configura faixas semanais e exceções por data, no horário de Brasília. Uma exceção substitui a rotina daquele dia; uma exceção sem faixas bloqueia o dia inteiro. O perfil público apresenta os horários calculados, considerando consulta e intervalo inteiramente dentro das faixas. Horários passados não aparecem e alterações são refletidas na próxima consulta/recarga, sem cache persistente. **Não há reservas ou atendimentos reais registrados ainda, nem bloqueio decorrente de consulta ou pagamento.** Aplique as migrações com `uv run python manage.py migrate` em `backend/`; detalhes e limites em [`docs/availability.md`](docs/availability.md).
 
-A API usa autenticação por sessão e exige autenticação por padrão. O cadastro público aceita `username`, `password`, `first_name`, `last_name`, `email` e `role` (`patient` ou `professional`). Para profissionais, exige também `crp` no formato `06/123456`, `specialty` e `approach`; cria usuário e perfil atomicamente. O formato não verifica a existência ou regularidade do CRP. Campos administrativos e desconhecidos são rejeitados. Cadastro não inicia sessão; login utiliza **nome de usuário**, não e-mail. O e-mail ainda não é verificado nem garantido como único.
+A API usa autenticação por sessão e exige autenticação por padrão. O cadastro público aceita `username`, `password`, `first_name`, `last_name`, `email` e `role` (`patient`, `guardian` ou `professional`). Para profissionais, exige também `crp` no formato `06/123456`, `specialty` e `approach`; cria usuário e perfil atomicamente. O formato não verifica a existência ou regularidade do CRP. Campos administrativos e desconhecidos são rejeitados. Cadastro não inicia sessão; login utiliza **nome de usuário**, não e-mail. O e-mail ainda não é verificado nem garantido como único.
 
 Senhas passam pelos validadores Django e são armazenadas com hash. Login inválido e conta inativa retornam a mesma mensagem. Há limites básicos por IP (10 tentativas/minuto no login e 10 cadastros/hora), usando o cache local padrão. Esses limites são por processo, não proteção distribuída contra abuso: cache compartilhado, proxy confiável e limites na borda precisam ser definidos antes de produção. `X-Forwarded-For` não é usado como identidade; atrás do proxy local, usuários podem compartilhar o mesmo limite.
 
