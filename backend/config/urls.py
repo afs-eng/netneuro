@@ -8,6 +8,7 @@ from apps.accounts.views import (
     HealthView,
     LoginView,
     LogoutView,
+    ReadinessView,
     RegisterView,
 )
 from apps.patients.care_views import (
@@ -37,6 +38,7 @@ router.register("professionals", ProfessionalViewSet, basename="professional")
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health/", HealthView.as_view(), name="health"),
+    path("api/v1/ready/", ReadinessView.as_view(), name="readiness"),
     path("api/v1/me/", CurrentUserView.as_view(), name="current-user"),
     path("api/v1/me/patient/", AdultProfileView.as_view(), name="patient-self"),
     path("api/v1/me/care-relationships/", PatientRelationshipView.as_view(), name="patient-care"),

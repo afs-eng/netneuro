@@ -14,7 +14,12 @@ CLINICAL_DRAFTS_ENABLED = DEBUG
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 if not DEBUG and (SECRET_KEY.startswith("dev-only") or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured("Configure uma DJANGO_SECRET_KEY forte para produção.")
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+ALLOWED_HOSTS = env.list(
+    "DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"] if DEBUG else [],
+)
+render_hostname = env("RENDER_EXTERNAL_HOSTNAME", default="").strip()
+if render_hostname and render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_hostname)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -66,6 +71,13 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+if not DEBUG:
+    # Apenas assets empacotados (admin/CSS/JS), nunca documentos ou uploads clínicos.
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -90,6 +102,13 @@ CSRF_TRUSTED_ORIGINS = env.list(
     default=["http://localhost:3000", "http://127.0.0.1:3000"] if DEBUG else [],
 )
 SECURE_SSL_REDIRECT = not DEBUG
+# Somente o proxy de borda confiável deve poder definir esse header.
+SECURE_PROXY_SSL_HEADER = (
+    ("HTTP_X_FORWARDED_PROTO", "https")
+    if env.bool("DJANGO_TRUST_PROXY_SSL_HEADER", default=False) else None
+)
+# A sonda interna precisa receber 200/503 reais, não um redirecionamento saudável falso.
+SECURE_REDIRECT_EXEMPT = [r"^api/v1/ready/$"]
 SECURE_HSTS_SECONDS = 0 if DEBUG else 31536000
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"

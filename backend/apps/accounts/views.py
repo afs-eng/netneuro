@@ -1,5 +1,5 @@
 from django.contrib.auth import authenticate, login, logout
-from django.db import IntegrityError
+from django.db import DatabaseError, IntegrityError, connection
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -19,6 +19,22 @@ class HealthView(APIView):
     def get(self, request):
         # Liveness apenas: não afirma que banco, Redis ou integrações estão disponíveis.
         return Response({"status": "ok", "service": "netneuro-api"})
+
+
+@method_decorator(never_cache, name="dispatch")
+class ReadinessView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        except DatabaseError:
+            # Não incluir mensagens de conexão, usuário, host ou SQL nos logs/resposta.
+            return Response({"status": "unavailable"}, status=503)
+        return Response({"status": "ok"})
 
 
 @method_decorator(never_cache, name="dispatch")

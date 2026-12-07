@@ -1,16 +1,19 @@
 import os
 import runpy
+from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import environ
-from django.test import SimpleTestCase, override_settings
+from django.core.management import call_command
+from django.test import Client, SimpleTestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 
 class CsrfSettingsTests(SimpleTestCase):
-    def load_settings(self, debug, origins=None):
+    def load_settings(self, debug, origins=None, extra=None):
         # Executa a configuração real com ambiente inteiramente fictício, sem ler .env.
         environment = {
             "DJANGO_DEBUG": str(debug).lower(),
@@ -19,6 +22,7 @@ class CsrfSettingsTests(SimpleTestCase):
         }
         if origins is not None:
             environment["DJANGO_CSRF_TRUSTED_ORIGINS"] = origins
+        environment.update(extra or {})
         path = Path(__file__).resolve().parents[2] / "config" / "settings.py"
         with patch.dict(os.environ, environment, clear=True), patch.object(environ.Env, "read_env"):
             return runpy.run_path(str(path))
@@ -43,6 +47,69 @@ class CsrfSettingsTests(SimpleTestCase):
 
     def test_explicit_empty_list_is_preserved(self):
         self.assertEqual(self.load_settings(debug=True, origins="")["CSRF_TRUSTED_ORIGINS"], [])
+
+    def test_hosted_settings_do_not_enable_clinical_module_or_trust_proxy_implicitly(self):
+        settings = self.load_settings(debug=False, extra={
+            "RENDER_EXTERNAL_HOSTNAME": "synthetic-api.onrender.com",
+            "DJANGO_ALLOWED_HOSTS": "api.example.invalid",
+        })
+        self.assertEqual(settings["ALLOWED_HOSTS"], [
+            "api.example.invalid", "synthetic-api.onrender.com",
+        ])
+        self.assertIsNone(settings["SECURE_PROXY_SSL_HEADER"])
+        self.assertFalse(settings["CLINICAL_DRAFTS_ENABLED"])
+        self.assertTrue(settings["SECURE_SSL_REDIRECT"])
+        self.assertIsNone(settings.get("SESSION_COOKIE_DOMAIN"))
+
+    def test_proxy_trust_is_explicit_and_static_storage_is_production_only(self):
+        production = self.load_settings(debug=False, extra={
+            "DJANGO_TRUST_PROXY_SSL_HEADER": "true",
+        })
+        self.assertEqual(production["SECURE_PROXY_SSL_HEADER"],
+                         ("HTTP_X_FORWARDED_PROTO", "https"))
+        self.assertEqual(production["MIDDLEWARE"][1], "whitenoise.middleware.WhiteNoiseMiddleware")
+        self.assertEqual(production["STORAGES"]["staticfiles"]["BACKEND"],
+                         "whitenoise.storage.CompressedManifestStaticFilesStorage")
+        development = self.load_settings(debug=True)
+        self.assertNotIn("whitenoise.middleware.WhiteNoiseMiddleware", development["MIDDLEWARE"])
+
+    def test_production_static_assets_are_collected_and_served_without_serving_uploads(self):
+        production = self.load_settings(debug=False)
+        with TemporaryDirectory() as static_root, override_settings(
+            DEBUG=False, STATIC_ROOT=static_root, STORAGES=production["STORAGES"],
+            MIDDLEWARE=production["MIDDLEWARE"], SECURE_SSL_REDIRECT=False,
+        ):
+            call_command("collectstatic", interactive=False, verbosity=0, stdout=StringIO())
+            self.assertTrue((Path(static_root) / "staticfiles.json").is_file())
+            client = Client()
+            response = client.get("/static/admin/css/base.css")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("text/css", response["Content-Type"])
+            response.close()
+            self.assertEqual(client.get("/media/synthetic-document.pdf").status_code, 404)
+
+    def test_hosted_proxy_csrf_requires_exact_frontend_origin_and_token(self):
+        production = self.load_settings(debug=False, origins="https://synthetic-web.vercel.app",
+                                        extra={"DJANGO_TRUST_PROXY_SSL_HEADER": "true"})
+        with override_settings(
+            SECURE_SSL_REDIRECT=True, SECURE_PROXY_SSL_HEADER=production["SECURE_PROXY_SSL_HEADER"],
+            CSRF_TRUSTED_ORIGINS=production["CSRF_TRUSTED_ORIGINS"],
+            ALLOWED_HOSTS=["synthetic-api.onrender.com"],
+        ):
+            client = APIClient(enforce_csrf_checks=True)
+            headers = {"HTTP_HOST": "synthetic-api.onrender.com", "HTTP_X_FORWARDED_PROTO": "https"}
+            token = client.get(reverse("auth-csrf"), **headers).data["csrfToken"]
+            response = client.post(reverse("auth-register"), {}, format="json", **headers,
+                                   HTTP_ORIGIN="https://synthetic-web.vercel.app",
+                                   HTTP_X_CSRFTOKEN=token)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("username", response.data)
+            self.assertEqual(client.post(reverse("auth-register"), {}, format="json", **headers,
+                                         HTTP_ORIGIN="https://synthetic-web.vercel.app").status_code,
+                             403)
+            self.assertEqual(client.post(reverse("auth-register"), {}, format="json", **headers,
+                                         HTTP_ORIGIN="https://other-preview.vercel.app",
+                                         HTTP_X_CSRFTOKEN=token).status_code, 403)
 
     def test_development_proxy_origin_reaches_registration_validation_with_csrf(self):
         settings = self.load_settings(debug=True)
