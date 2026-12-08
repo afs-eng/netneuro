@@ -1,0 +1,139 @@
+from django.conf import settings
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+from rest_framework import generics, serializers
+from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from . import bookings
+from .care_views import Conflict
+from .models import Consultation, ConsultationEvent
+from .serializers import StrictInputSerializer
+
+
+class IntegrationPending(APIException):
+    status_code = 503
+    default_detail = "Integração pendente. Não há cobrança nem sala de vídeo disponível."
+
+
+class BookingInput(StrictInputSerializer):
+    professional = serializers.IntegerField(min_value=1)
+    starts_at = serializers.DateTimeField()
+    policy_version = serializers.ChoiceField(choices=[bookings.POLICY_VERSION])
+
+
+class ChangeInput(StrictInputSerializer):
+    revision = serializers.IntegerField(min_value=1)
+
+
+class RescheduleInput(ChangeInput):
+    starts_at = serializers.DateTimeField()
+
+
+class OutcomeInput(ChangeInput):
+    outcome = serializers.ChoiceField(
+        choices=["completed", "patient_absent", "professional_absent"],
+    )
+
+
+class EventOutput(serializers.ModelSerializer):
+    class Meta:
+        model = ConsultationEvent
+        fields = ("kind", "starts_at", "ends_at", "revision", "created_at")
+
+
+class ConsultationOutput(serializers.ModelSerializer):
+    professional_name = serializers.CharField(source="relationship.professional.display_name")
+    professional_id = serializers.IntegerField(source="relationship.professional_id")
+    patient_name = serializers.CharField(source="relationship.patient.full_name")
+    status = serializers.SerializerMethodField()
+    events = EventOutput(many=True, read_only=True)
+
+    def get_status(self, obj):
+        if obj.status == "reserved" and obj.expires_at <= timezone.now():
+            return "expired"
+        return obj.status
+
+    class Meta:
+        model = Consultation
+        fields = ("id", "professional_name", "professional_id", "patient_name", "starts_at",
+                  "ends_at", "expires_at", "status", "payment_status", "amount_cents",
+                  "professional_cents", "currency", "policy_version", "policy_accepted_at",
+                  "revision", "needs_review", "events")
+
+
+@method_decorator(never_cache, name="dispatch")
+class ConsultationListView(generics.ListAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = ConsultationOutput
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if not settings.BOOKINGS_ENABLED:
+            raise IntegrationPending("Agendamento em desenvolvimento; somente para testes locais.")
+        if request.user.role not in ("patient", "professional") or not request.user.is_active:
+            raise PermissionDenied("Este fluxo é exclusivo para paciente adulto e profissional.")
+
+    def get_queryset(self):
+        user = self.request.user
+        scope = (Q(relationship__patient__account=user) if user.role == "patient"
+                 else Q(relationship__professional__user=user))
+        return Consultation.objects.filter(scope).select_related(
+            "relationship__patient", "relationship__professional",
+        ).prefetch_related("events")
+
+    def post(self, request):
+        if request.user.role != "patient":
+            raise PermissionDenied("A reserva deve ser feita pelo paciente adulto.")
+        serializer = BookingInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        row, created = bookings.reserve(request.user, data["professional"], data["starts_at"])
+        return Response(ConsultationOutput(row).data, status=201 if created else 200)
+
+
+class ConsultationDetailView(ConsultationListView):
+    def get(self, request, pk):
+        return Response(self.get_serializer(get_object_or_404(self.get_queryset(), pk=pk)).data)
+
+    # Não herda o POST de criação da listagem.
+    http_method_names = ["get", "head", "options"]
+
+
+class ConsultationActionView(ConsultationListView):
+    action = "cancel"
+    http_method_names = ["post", "options"]
+
+    def post(self, request, pk):
+        row = get_object_or_404(self.get_queryset(), pk=pk)
+        professional = request.user.role == "professional"
+        if (self.action == "outcome" and not professional
+                or self.action in ("reschedule", "checkout") and professional):
+            raise PermissionDenied("Esta operação não está disponível para seu perfil.")
+        input_type = {"reschedule": RescheduleInput, "outcome": OutcomeInput,
+                      "checkout": StrictInputSerializer, "room": StrictInputSerializer}
+        serializer = input_type.get(self.action, ChangeInput)(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if self.action == "checkout":
+            if row.status != "reserved" or row.expires_at <= timezone.now():
+                raise Conflict("A reserva expirou ou não está aguardando pagamento.")
+            raise IntegrationPending("Pagamento não configurado. Nenhuma cobrança gerada.")
+        if self.action == "room":
+            if row.status != "confirmed" or row.payment_status != "paid":
+                raise Conflict("Somente uma consulta confirmada pode ter sala de atendimento.")
+            link = row.relationship
+            bookings.require_eligible(link.patient, link.professional, link)
+            # Sem URL compartilhada/pública como substituto de autorização.
+            raise IntegrationPending("Provedor de vídeo não configurado. Nenhuma sala criada.")
+        if self.action == "outcome":
+            row = bookings.record_outcome(row, request.user, data["revision"], data["outcome"])
+        else:
+            row = bookings.change_consultation(
+                row, request.user, data["revision"], self.action, data.get("starts_at"),
+            )
+        return Response(ConsultationOutput(row).data)

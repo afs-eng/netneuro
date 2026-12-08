@@ -41,7 +41,7 @@ export default async function ProfessionalPage({ params, searchParams }: {
             </dl></section>
             <aside className="mt-5 rounded-2xl bg-secondary p-6">
               <h2 className="text-xl font-semibold">Sobre a consulta</h2>
-              <p className="my-4 text-sm">Valor previsto: <strong className="tabular-nums">R$ 100</strong>. Agendamento, pagamento e videochamada ainda não estão disponíveis.</p>
+              <p className="my-4 text-sm">Valor previsto: <strong className="tabular-nums">R$ 100</strong>. Agendamento em teste local; pagamento e videochamada ainda não estão disponíveis.</p>
               <Button asChild className="h-auto min-h-11 whitespace-normal"><Link href={`/conta/acompanhamentos?profissional=${professional.id}`}>Solicitar acompanhamento</Link></Button>
               <p className="mt-4 text-sm !text-foreground">Este acesso não reserva horário nem inicia cobrança.</p>
             </aside>

@@ -1,3 +1,5 @@
+from datetime import datetime, time, timedelta
+
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -9,7 +11,9 @@ from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .availability import public_availability
+from apps.patients.bookings import occupied
+
+from .availability import BRASILIA, public_availability
 from .availability_serializers import AvailabilityRangeSerializer, AvailabilityScheduleSerializer
 from .models import AvailabilitySchedule, Professional, SchedulingPreferences
 from .serializers import (
@@ -44,7 +48,22 @@ class ProfessionalViewSet(viewsets.ReadOnlyModelViewSet):
         query.is_valid(raise_exception=True)
         schedule = AvailabilitySchedule.objects.filter(professional=profile).first()
         preferences = SchedulingPreferences.objects.filter(professional=profile).first()
-        return Response(public_availability(schedule, preferences, **query.validated_data))
+        data = public_availability(schedule, preferences, **query.validated_data)
+        start = datetime.combine(query.validated_data["start"], time.min, BRASILIA)
+        end = datetime.combine(query.validated_data["end"] + timedelta(days=1), time.min, BRASILIA)
+        busy = list(occupied().filter(
+            relationship__professional=profile, starts_at__lt=end, blocked_until__gt=start,
+        ).values_list(
+            "starts_at", "blocked_until",
+        ))
+        for day in data["days"]:
+            day["slots"] = [slot for slot in day["slots"] if not any(
+                start < datetime.fromisoformat(slot["ends_at"]) + timedelta(
+                    minutes=preferences.break_minutes,
+                ) and end > datetime.fromisoformat(slot["starts_at"])
+                for start, end in busy
+            )]
+        return Response(data)
 
 
 class IsProfessional(BasePermission):

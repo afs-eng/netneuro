@@ -10,6 +10,7 @@ import { ProfessionalAvailabilityEditor } from '@/components/professional-availa
 import type { OwnProfile } from '@/lib/professional-profile'
 import { CareWorkspace } from '@/components/care-workspace'
 import { ClinicalWorkspace } from '@/components/clinical-workspace'
+import { ConsultationsWorkspace } from '@/components/consultations-workspace'
 
 const reviewLabels = {
   pending: 'Aguardando análise administrativa',
@@ -17,11 +18,12 @@ const reviewLabels = {
   suspended: 'Perfil suspenso',
 }
 
-export type ProfessionalSection = 'overview' | 'agenda' | 'profile' | 'review' | 'patients' | 'records'
+export type ProfessionalSection = 'overview' | 'agenda' | 'profile' | 'review' | 'patients' | 'records' | 'consultations'
 
 const sections = [
   { section: 'overview', href: '/profissional', label: 'Visão geral' },
   { section: 'agenda', href: '/profissional/agenda', label: 'Minha agenda' },
+  { section: 'consultations', href: '/profissional/consultas', label: 'Minhas consultas' },
   { section: 'patients', href: '/profissional/pacientes', label: 'Meus pacientes' },
   { section: 'profile', href: '/profissional/perfil', label: 'Meu perfil' },
   { section: 'review', href: '/profissional/cadastro', label: 'Situação do cadastro' },
@@ -80,6 +82,7 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
     </nav>
     <div className="min-w-0">
     {section === 'patients' && <CareWorkspace audience="professional" />}
+    {section === 'consultations' && <ConsultationsWorkspace audience="professional" />}
     {section === 'records' && relationshipId && <ClinicalWorkspace key={relationshipId} relationshipId={relationshipId} onDirtyChange={onClinicalDirtyChange} />}
     {section === 'overview' && <section aria-labelledby="workspace-overview-title">
       <h3 id="workspace-overview-title" className="text-xl font-semibold">Organize seu trabalho</h3>
@@ -126,7 +129,7 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
       <h3 id="work-title" className="!text-lg">Seu espaço de trabalho</h3>
       <p className="text-sm !text-foreground">Esta área está sendo construída. Nenhum atendimento real pode ser realizado por aqui ainda.</p>
       <ul className="space-y-3 text-sm">
-        <li><strong>Reservas de consulta</strong> — confirmação e bloqueio por atendimento ainda em implantação.</li>
+        <li><strong>Reservas de consulta</strong> — disponíveis para teste local em Minhas consultas; confirmação financeira depende do provedor ainda não integrado.</li>
         <li><strong>Sala de atendimento</strong> — videochamada ainda não integrada.</li>
         <li><strong>Prontuário</strong> — rascunhos, finalização interna e adendos para vínculos adultos autorizados, somente em desenvolvimento; documentos ainda pendentes. O vínculo não libera registros de outras profissionais.</li>
         <li><strong>Notas fiscais e repasses</strong> — integração financeira pendente.</li>

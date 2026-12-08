@@ -177,13 +177,14 @@ test('página inicial sem perfis publicados mantém busca sem inventar profissio
   } finally { emptyCatalog = false }
 })
 
-test('catálogo apresenta calendários independentes sem controles de reserva', async () => {
+test('catálogo apresenta calendários independentes com escolha que não reserva por GET', async () => {
   const page = await html('/psicologas?search=Fict%C3%ADcia+01')
   assert.match(page, /Calendário de Psicóloga Fictícia 01/)
   assert.match(page, /Próximo mês — Psicóloga Fictícia 01/)
   assert.match(page, /Nenhum horário é reservado nesta etapa/)
   assert.doesNotMatch(page, /Calendário de Psicóloga Fictícia 02/)
   assert.doesNotMatch(page, /<button[^>]*>Reservar/)
+  assert.match(page, /href="\/conta\/consultas\?profissional=1&amp;horario=/)
 })
 
 test('perfil público apresenta dados e informa agendamento ainda indisponível', async () => {
@@ -226,6 +227,7 @@ test('portal profissional não reutiliza navegação e rodapé de pacientes', as
 test('funções profissionais têm páginas próprias sem marketing ou dados privados no SSR', async () => {
   for (const [path, title] of [
     ['/profissional/agenda', 'Minha agenda'],
+    ['/profissional/consultas', 'Minhas consultas'],
     ['/profissional/perfil', 'Meu perfil profissional'],
     ['/profissional/cadastro', 'Situação do cadastro'],
     ['/profissional/pacientes', 'Meus pacientes'],
@@ -240,6 +242,17 @@ test('funções profissionais têm páginas próprias sem marketing ou dados pri
     assert.doesNotMatch(page, /aria-label="Navegação principal"/)
     assert.doesNotMatch(page, /Editar perfil profissional|Nome público|teste_psicologa/)
     assert.doesNotMatch(page, /Paciente sintético|draft-content|Texto exclusivamente fictício/)
+  }
+})
+
+test('consultas preserva escolha pública e não expõe dados privados no SSR', async () => {
+  const query = new URLSearchParams({ profissional: '1', horario: `${today}T14:00:00-03:00` })
+  const page = await html(`/conta/consultas?${query}`)
+  assert.match(page, /Minhas consultas/)
+  assert.match(page, /Consultando sessão/)
+  assert.doesNotMatch(page, /Paciente sintético|Reembolso solicitado|checkout_reference/)
+  for (const query of ['profissional=invalid&horario=bad', 'profissional=1&horario=invalid', 'profissional=1&profissional=2']) {
+    assert.match(await html(`/conta/consultas?${query}`), /Não foi possível recuperar a escolha/)
   }
 })
 

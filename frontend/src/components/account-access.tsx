@@ -7,6 +7,8 @@ import { ProfessionalWorkspace, type ProfessionalSection } from '@/components/pr
 import { FamilyWorkspace } from '@/components/family-workspace'
 import { CareWorkspace, type CareProfessional } from '@/components/care-workspace'
 import { requestSession, responseError } from '@/lib/session-api'
+import { ConsultationsWorkspace } from '@/components/consultations-workspace'
+import type { BookingSelection } from '@/lib/consultations'
 
 type Account = {
   id: number
@@ -21,12 +23,13 @@ const labels: Record<string, string> = {
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',
 }
 
-export function AccountAccess({ audience = 'patient', professionalSection = 'overview', patientSection = 'overview', careProfessional, relationshipId }: {
+export function AccountAccess({ audience = 'patient', professionalSection = 'overview', patientSection = 'overview', careProfessional, relationshipId, bookingSelection }: {
   audience?: 'patient' | 'professional'
   professionalSection?: ProfessionalSection
-  patientSection?: 'overview' | 'family' | 'care'
+  patientSection?: 'overview' | 'family' | 'care' | 'consultations'
   careProfessional?: CareProfessional
   relationshipId?: number
+  bookingSelection?: BookingSelection
 }) {
   const [account, setAccount] = useState<Account | null>(null)
   const [loading, setLoading] = useState(true)
@@ -123,15 +126,19 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
             <nav aria-label="Seções da área do paciente" className="my-5 flex flex-wrap gap-2 text-sm">
               <Link href="/conta" aria-current={patientSection === 'overview' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Início</Link>
               <Link href="/conta/acompanhamentos" aria-current={patientSection === 'care' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Meus acompanhamentos</Link>
+              <Link href="/conta/consultas" aria-current={patientSection === 'consultations' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Minhas consultas</Link>
               <Link href="/conta/menores" aria-current={patientSection === 'family' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Menores sob minha responsabilidade</Link>
             </nav>
             {patientSection === 'overview' && <>
             <p className="!text-foreground">Sua conta está ativa. Explore o catálogo para conhecer as profissionais.</p>
             <Link href="/psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Encontrar minha psicóloga</Link>
-            <p className="text-sm !text-foreground">Agendamento e histórico de consultas ainda estão em implantação. Não há consultas reais nesta área.</p>
+            <p className="text-sm !text-foreground">Reservas de teste estão em Minhas consultas, somente no desenvolvimento local. Pagamento e videochamada ainda não estão integrados.</p>
             </>}
           </div> : null}
           {matchingAudience && audience === 'patient' && patientSection === 'family' && <FamilyWorkspace key={account.id} account={account} />}
+          {matchingAudience && audience === 'patient' && patientSection === 'consultations' && (account.role === 'patient'
+            ? <ConsultationsWorkspace key={account.id} audience="patient" selection={bookingSelection} />
+            : <p className="my-5">Agendamento de menores ainda depende de verificação de representação, autorização e avaliação profissional. Não há cobrança disponível para menores.</p>)}
           {matchingAudience && audience === 'patient' && patientSection === 'care' && (account.role === 'patient'
             ? <CareWorkspace key={account.id} audience="patient" professional={careProfessional} />
             : <p className="my-5 !text-foreground">O fluxo atual de acompanhamento é exclusivo para o próprio paciente adulto. Atendimento de menores permanece bloqueado até a verificação de responsabilidade e autorização escrita.</p>)}

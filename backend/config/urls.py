@@ -11,6 +11,11 @@ from apps.accounts.views import (
     ReadinessView,
     RegisterView,
 )
+from apps.patients.booking_views import (
+    ConsultationActionView,
+    ConsultationDetailView,
+    ConsultationListView,
+)
 from apps.patients.care_views import (
     AdultProfileView,
     PatientClosureRequestView,
@@ -40,6 +45,19 @@ urlpatterns = [
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/ready/", ReadinessView.as_view(), name="readiness"),
     path("api/v1/me/", CurrentUserView.as_view(), name="current-user"),
+    path("api/v1/me/consultations/", ConsultationListView.as_view(), name="consultation-list"),
+    path("api/v1/me/consultations/<int:pk>/", ConsultationDetailView.as_view(),
+         name="consultation-detail"),
+    path("api/v1/me/consultations/<int:pk>/cancel/", ConsultationActionView.as_view(),
+         name="consultation-cancel"),
+    path("api/v1/me/consultations/<int:pk>/reschedule/",
+         ConsultationActionView.as_view(action="reschedule"), name="consultation-reschedule"),
+    path("api/v1/me/consultations/<int:pk>/outcome/",
+         ConsultationActionView.as_view(action="outcome"), name="consultation-outcome"),
+    path("api/v1/me/consultations/<int:pk>/checkout/",
+         ConsultationActionView.as_view(action="checkout"), name="consultation-checkout"),
+    path("api/v1/me/consultations/<int:pk>/room/",
+         ConsultationActionView.as_view(action="room"), name="consultation-room"),
     path("api/v1/me/patient/", AdultProfileView.as_view(), name="patient-self"),
     path("api/v1/me/care-relationships/", PatientRelationshipView.as_view(), name="patient-care"),
     path("api/v1/me/care-relationships/<int:pk>/request-closure/",

@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { resolveDjangoOrigin } from '../src/lib/django-origin.ts'
+
+test('Vercel habilita deploy Git somente da main', () => {
+  const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+  assert.deepEqual(config.git.deploymentEnabled, { '*': false, main: true })
+})
+
+test('Render acompanha commits da main incluindo arquivos fora de backend', () => {
+  // Contrato textual do Blueprint; não substitui validação/sincronização no Render.
+  const config = readFileSync(new URL('../../render.yaml', import.meta.url), 'utf8')
+  assert.match(config, /^    branch: main$/m)
+  assert.match(config, /^    autoDeployTrigger: commit$/m)
+  assert.match(config, /^    rootDir: backend$/m)
+  assert.match(config, /    buildFilter:\n      paths:\n        - "\*\*"/)
+})
 
 test('desenvolvimento preserva API local e origem normalizada', () => {
   assert.equal(resolveDjangoOrigin(undefined), 'http://127.0.0.1:8000')

@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -191,3 +193,84 @@ class ClinicalAddendum(models.Model):
             models.CheckConstraint(condition=~models.Q(reason="") & ~models.Q(content=""),
                                    name="addendum_requires_reason_content"),
         ]
+
+
+class Consultation(models.Model):
+    """Reserva/consulta adulta; não contém prontuário nem dados de cartão."""
+
+    relationship = models.ForeignKey(CareRelationship, on_delete=models.PROTECT)
+    checkout_reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    blocked_until = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    status = models.CharField(max_length=24, default="reserved", choices=[
+        ("reserved", "Reserva temporária"), ("confirmed", "Confirmada"),
+        ("cancelled", "Cancelada"), ("completed", "Realizada"),
+        ("patient_absent", "Ausência do paciente"),
+        ("professional_absent", "Ausência da profissional"),
+    ])
+    payment_status = models.CharField(max_length=24, default="not_configured", choices=[
+        ("not_configured", "Integração pendente"), ("paid", "Recebido"),
+        ("review", "Conciliação pendente"), ("refund_requested", "Reembolso solicitado"),
+    ])
+    amount_cents = models.PositiveIntegerField(default=10000, editable=False)
+    professional_cents = models.PositiveIntegerField(default=4000, editable=False)
+    currency = models.CharField(max_length=3, default="BRL", editable=False)
+    policy_version = models.CharField(max_length=20, editable=False)
+    policy_accepted_at = models.DateTimeField(auto_now_add=True)
+    revision = models.PositiveIntegerField(default=1, editable=False)
+    needs_review = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-starts_at", "-pk")
+        indexes = [models.Index(fields=("status", "starts_at"), name="consultation_occupied")]
+        constraints = [
+            models.CheckConstraint(condition=(models.Q(ends_at__gt=models.F("starts_at"))
+                                              & models.Q(blocked_until__gte=models.F("ends_at"))),
+                                   name="consultation_valid_interval"),
+            models.CheckConstraint(condition=models.Q(
+                professional_cents__lte=models.F("amount_cents"), revision__gte=1,
+            ), name="consultation_valid_amount_revision"),
+            models.CheckConstraint(condition=models.Q(status__in=[
+                "reserved", "confirmed", "cancelled", "completed", "patient_absent",
+                "professional_absent",
+            ]), name="consultation_valid_status"),
+            models.CheckConstraint(condition=(~models.Q(status__in=["confirmed", "completed"])
+                                              | models.Q(payment_status="paid")),
+                                   name="consultation_confirmation_requires_payment"),
+        ]
+
+
+class ConsultationEvent(models.Model):
+    consultation = models.ForeignKey(Consultation, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
+    kind = models.CharField(max_length=32)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    revision = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+
+
+class PaymentReceipt(models.Model):
+    """Entrada normalizada por futuro adaptador confiável, nunca pelo navegador."""
+
+    consultation = models.ForeignKey(
+        Consultation, on_delete=models.PROTECT, related_name="receipts",
+    )
+    provider = models.CharField(max_length=40)
+    payment_id = models.CharField(max_length=150)
+    amount_cents = models.PositiveIntegerField()
+    currency = models.CharField(max_length=3)
+    paid_at = models.DateTimeField()
+    result = models.CharField(max_length=12, choices=[("confirmed", "Confirmado"),
+                                                        ("review", "Análise pendente")])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("provider", "payment_id"),
+                                                name="unique_provider_receipt")]

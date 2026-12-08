@@ -6,7 +6,12 @@ services:
     runtime: python
     plan: free
     rootDir: backend
-    autoDeployTrigger: "off"
+    branch: main
+    autoDeployTrigger: commit
+    # Mudanças em qualquer parte do repositório disparam o deploy, conforme solicitado.
+    buildFilter:
+      paths:
+        - "**"
     buildCommand: bash build-render.sh
     startCommand: uv run --no-sync gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 60 --access-logfile - --error-logfile -
     healthCheckPath: /api/v1/ready/

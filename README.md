@@ -10,6 +10,8 @@ Para preparar uma **homologação temporária gratuita** na Vercel e no Render, 
 
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
 
+O [núcleo de reservas e consultas adultas](docs/consultations.md) adiciona escolha de horário, reserva temporária, listagens dos participantes, cancelamento, remarcação e desfechos **somente para testes locais**. A confirmação financeira é exercitada por recibos sintéticos nos testes internos: não há provedor Pix/cartão, webhook, reembolso efetivo ou videochamada integrada. `BOOKINGS_ENABLED = DEBUG` bloqueia este incremento na hospedagem pública; não é atendimento completo.
+
 O projeto funcional integral e suas pendências estão em [`docs/architecture.md`](docs/architecture.md). O plano de construção está em [`plans/netneuro-completo.md`](plans/netneuro-completo.md), com vocabulário em [`GLOSSARY.md`](GLOSSARY.md). São propostas para validação, não uma declaração de que os módulos já existem.
 
 O fluxo para menores está em [`docs/minors-care.md`](docs/minors-care.md). O [cadastro separado de responsável e menor](docs/patient-registration.md) foi implementado, com vínculo pendente e sem login do menor. Verificação, autorização escrita, avaliação profissional e acesso ao prontuário continuam pendentes.
@@ -96,7 +98,9 @@ Acesse http://localhost:3000. O site público é voltado a pacientes e carrega a
 | --- | --- |
 | `/` | Busca e catálogo de profissionais publicados logo na entrada, com perfis e horários; temas e apresentação abaixo, mantendo roxo/lavanda |
 | `/psicologas` | Catálogo de psicólogas publicadas, filtros, paginação e agenda mensal ao lado de cada perfil |
-| `/psicologas/{id}` | Perfil público, calendário mensal e consulta por data; ainda sem reserva |
+| `/psicologas/{id}` | Perfil público, calendário mensal e escolha de horário; selecionar não reserva |
+| `/conta/consultas` | Revisão, reserva e consultas do paciente adulto, somente testes locais |
+| `/profissional/consultas` | Reservas/consultas dos próprios pacientes e registro de desfecho; somente testes locais |
 | `/conta` | Cadastro/login de paciente ou responsável; cadastro separado de menores e acompanhamento do vínculo pendente |
 | `/profissional` | Cadastro/login profissional, dados do próprio perfil e situação da análise |
 | `/demonstracao` | Protótipo anterior, com perfis e operações fictícias; não depende da API |

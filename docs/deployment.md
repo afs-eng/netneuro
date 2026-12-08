@@ -9,10 +9,23 @@ Preparação do repositório, não deploy executado. Não foram criados serviço
 - O PostgreSQL Free expira **30 dias após a criação**, tem limite de 1 GB e não oferece backups gerenciados. Só pode existir um banco Free ativo por workspace. Conferir recursos existentes antes de criar o Blueprint; não apagar nem substituir um banco existente. Não prometer persistência permanente ou renovar o plano burlando limites.
 - A API Free adormece após 15 minutos sem tráfego; a retomada pode levar cerca de um minuto. A busca pública tem timeout de 5 segundos, portanto pode mostrar indisponibilidade na primeira abertura: aguardar a API retomar e recarregar. Não adicionar pings para contornar a suspensão.
 - O disco local é efêmero. Não usar SQLite remoto, nem salvar documentos, fotos, prontuários ou notas fiscais em arquivos locais. WhiteNoise serve exclusivamente assets empacotados do Django Admin, não uploads.
-- Free não tem shell remoto, one-off jobs nem `preDeployCommand`. Por isso, neste ambiente temporário, migrações revisadas são executadas no **build manual**. Isso não é um fluxo de zero downtime para migrações destrutivas ou produção clínica.
+- Free não tem shell remoto, one-off jobs nem `preDeployCommand`. Por isso, neste ambiente temporário, migrações revisadas são executadas no **build**. Com deploy automático habilitado, cada push na `main` pode aplicar migrações: revisar antes do push. Isso não é um fluxo de zero downtime para migrações destrutivas ou produção clínica.
 - `DJANGO_DEBUG=false` mantém cookies seguros e o prontuário bloqueado (`CLINICAL_DRAFTS_ENABLED=False`). Não existe variável para liberar registros clínicos em produção. Não usar DEBUG na internet para testar prontuário: esse fluxo continua local até um contrato separado de homologação clínica protegida. Menores, documentos/assinatura/entrega, pagamento e videochamada continuam pendentes.
 
 ## 1. Revisão antes de publicar
+
+### Atualização automática autorizada em 08/12/2026
+
+O usuário solicitou que `git push` na `main` atualize Vercel e Render. A configuração versionada agora habilita esse fluxo; isso supera a configuração inicial de deploy manual. Nenhuma alteração remota foi executada pelo agente. O ambiente continua de homologação sintética, com DEBUG desativado e prontuário bloqueado.
+
+Para ativar nos serviços **já existentes**:
+
+- **Vercel:** enviar `frontend/vercel.json` atualizado ao GitHub; conferir repositório conectado, Production Branch `main`, Root Directory `frontend` e `DJANGO_API_URL` no ambiente Production. Se a versão atual ainda não disparar automaticamente, criar uma publicação da `main` em Deployments → Create Deployment. Não reconstruir somente um commit antigo.
+- **Render criado manualmente:** o `render.yaml` não atualiza automaticamente esse serviço. Em Settings → Build & Deploy, selecionar Branch `main` e Auto-Deploy **On Commit**. Em Build Filters, definir Included Paths como `**`, sem Ignored Paths que excluam mudanças; isso permite disparar deploy mesmo com Root Directory `backend` e mudanças apenas no frontend. Preservar os comandos de build/start e a conexão existente com o banco.
+- **Render já gerenciado por Blueprint:** sincronizar a alteração somente após revisar o preview. Não criar outro Blueprint para converter o serviço manual: os nomes do banco de exemplo podem diferir dos recursos existentes, e não autorizam criar/substituir banco ou mudar a conexão atual.
+- Após um push, comparar o SHA do commit no GitHub com o SHA de cada deploy e confirmar **Ready/Live**; build iniciado não garante publicação bem-sucedida. Falha do build ou integrações Git sem acesso ao repositório exigem diagnóstico próprio.
+
+Deploys continuam independentes, sem ordem garantida entre frontend e backend. Preservar compatibilidade entre versões. O build do Render aplica migrações automaticamente; revisar mudanças de banco antes de enviá-las à `main`. Backups automáticos e restauração testada continuam pendentes. Não considerar os deploys como cópias de segurança, nem usar este fluxo para produção clínica.
 
 1. Conferir Git e permissões do repositório. `aux/`, arquivos `.env`, credenciais, cookies e dados pessoais não podem ser rastreados nem enviados. Não enviar todo o diretório local por upload manual. Os exemplos `.env.example` contêm somente configuração fictícia/local.
 2. Usar a integração Git com o repositório privado revisado; não copiar o banco de desenvolvimento para a nuvem. O banco novo deve começar vazio e receber apenas testes sintéticos.
@@ -31,7 +44,7 @@ O arquivo `render.yaml` é um Blueprint da **raiz do repositório**. A API usa R
 | Build Command | `bash build-render.sh` |
 | Start Command | definido no Blueprint: Gunicorn, 1 worker/2 threads, porta `$PORT` |
 | Health Check Path | `/api/v1/ready/` |
-| Automatic deploys | desativados (`autoDeployTrigger: off`) |
+| Automatic deploys | a cada commit na `main` (`autoDeployTrigger: commit`), incluindo mudanças fora de `backend/` via `buildFilter.paths: ["**"]` |
 | Banco | `netneuro-db-homolog`, plano Free, PostgreSQL 17 |
 | Acesso externo ao banco | bloqueado por `ipAllowList: []`; conexão interna para a API |
 
@@ -79,7 +92,7 @@ Importar o mesmo repositório revisado e configurar:
 | Install Command | `cd .. && npm ci`, definido em `frontend/vercel.json` |
 | Build Command | `npm run build`, executado em `frontend` |
 | Output Directory | padrão do Next.js; não configurar exportação estática |
-| Git deployments automáticos | desativados em `frontend/vercel.json`; novas publicações devem ser manuais |
+| Git deployments automáticos | habilitados somente para `main` em `frontend/vercel.json`; demais branches desativadas |
 
 Habilitar a exposição das variáveis de sistema da Vercel. Com `VERCEL=1`, configuração ausente/inválida de `DJANGO_API_URL` interrompe o build, em vez de usar localhost. Configurar, antes de publicar:
 

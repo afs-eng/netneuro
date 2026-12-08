@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, useEffect } from 'react'
+import Link from 'next/link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { isPublicAvailability, type PublicAvailability } from '@/lib/public-professionals'
@@ -86,8 +87,10 @@ export function AvailabilityCalendar({ professionalId, professionalName, initial
     <div className="border-t border-border pt-4" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><strong className="text-sm">Horários{selected ? ` · ${selected.slice(8, 10)}/${selected.slice(5, 7)}` : ''}</strong><span className="text-muted-foreground">Horário de Brasília</span></div>
       {!pendingMonth && !error && (selectedDay?.slots.length ? <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {selectedDay.slots.map(slot => <li key={slot.starts_at} className="rounded-lg bg-secondary px-2 py-2 text-center text-xs font-semibold tabular-nums text-primary">
-          <time dateTime={slot.starts_at}>{timeFormat.format(new Date(slot.starts_at))}</time>{' – '}<time dateTime={slot.ends_at}>{timeFormat.format(new Date(slot.ends_at))}</time>
+        {selectedDay.slots.map(slot => <li key={slot.starts_at} className="rounded-lg bg-secondary text-center text-xs font-semibold tabular-nums text-primary">
+          <Link href={`/conta/consultas?${new URLSearchParams({ profissional: String(professionalId), horario: slot.starts_at })}`} className="flex min-h-11 items-center justify-center rounded-lg px-2 py-2 hover:bg-primary/10" aria-label={`Escolher ${timeFormat.format(new Date(slot.starts_at))} com ${professionalName}`}>
+            <time dateTime={slot.starts_at}>{timeFormat.format(new Date(slot.starts_at))}</time>{' – '}<time dateTime={slot.ends_at}>{timeFormat.format(new Date(slot.ends_at))}</time>
+          </Link>
         </li>)}
       </ul> : <p role="status" className="mt-3 text-sm text-muted-foreground">Nenhum horário livre neste período. Consulte outro mês.</p>)}
       <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Consulta de disponibilidade. Nenhum horário é reservado nesta etapa.</p>
