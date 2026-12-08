@@ -2,6 +2,7 @@
   "name": "netneuro",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": "24.x" },
   "workspaces": ["frontend"],
   "scripts": {
     "dev": "npm run dev --workspace frontend",
@@ -10,6 +11,7 @@
     "typecheck": "npm run typecheck --workspace frontend",
     "test:public": "node --test frontend/tests/public-site.test.mjs",
     "test:calendar": "node --test frontend/tests/professional-calendar.test.mjs",
+    "test:deploy": "node --test frontend/tests/deployment-config.test.mjs",
     "lint": "npm run lint --workspace frontend"
   }
 }

@@ -1,3 +1,5 @@
+import { resolveDjangoOrigin } from './django-origin'
+
 export type PublicProfessional = {
   id: number
   display_name: string
@@ -51,7 +53,7 @@ function isProfessional(value: unknown): value is PublicProfessional {
 
 // Somente o catálogo público. Nunca encaminhar cookies ou credenciais de uma conta.
 async function publicRequest(path: string) {
-  const base = (process.env.DJANGO_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+  const base = resolveDjangoOrigin(process.env.DJANGO_API_URL, process.env.VERCEL === '1')
   return fetch(`${base}/api/v1/professionals/${path}`, {
     cache: 'no-store', signal: AbortSignal.timeout(5000),
   })

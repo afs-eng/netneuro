@@ -4,6 +4,8 @@ Base de uma plataforma de psicologia online: pacientes escolhem uma profissional
 
 Para continuar o trabalho entre sessões, consulte [`docs/retomada.md`](docs/retomada.md): estado da entrega, decisões pendentes e próximo incremento recomendado.
 
+Para preparar uma **homologação temporária gratuita** na Vercel e no Render, siga [`docs/deployment.md`](docs/deployment.md). Configuração versionada, sem deploy executado, prontuário remoto bloqueado e PostgreSQL Free com expiração em 30 dias. Não usar para dados reais.
+
 ## Stack
 
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
@@ -44,7 +46,7 @@ As instruções para agentes estão em [`AGENTS.md`](AGENTS.md). Skills locais, 
 
 ## Iniciar o ambiente
 
-Requisitos: Node.js 20.9+ (recomendado 24 LTS), npm, Python 3.12+ (recomendado 3.13), [uv](https://docs.astral.sh/uv/) e Docker Compose. No WSL, habilite a integração da distribuição no Docker Desktop.
+Requisitos: Node.js 24.x, npm, Python 3.12+ (o arquivo `backend/.python-version` seleciona 3.14), [uv](https://docs.astral.sh/uv/) e Docker Compose. No WSL, habilite a integração da distribuição no Docker Desktop.
 
 ### 1. Infraestrutura
 
@@ -116,6 +118,7 @@ Para cadastro/login pelo frontend, o backend confia em `http://localhost:3000` e
 | Método | Endpoint | Acesso |
 | --- | --- | --- |
 | GET | `/api/v1/health/` | Público; liveness do processo, não testa banco/Redis |
+| GET | `/api/v1/ready/` | Público, sem cache; verifica conexão com banco e retorna 200/503 sem detalhes internos |
 | GET | `/api/v1/professionals/` | Público; apenas aprovadas, CRP verificado e conta ativa de profissional |
 | GET | `/api/v1/professionals/{id}/` | Público, com as mesmas restrições |
 | GET | `/api/v1/me/` | Autenticado; dados básicos da própria conta |

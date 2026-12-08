@@ -1,0 +1,30 @@
+# Homologação temporária e exclusivamente sintética. Criar Blueprint requer aprovação humana.
+# O banco Free expira após 30 dias. Não inclui worker, Redis ou serviços pagos.
+services:
+  - type: web
+    name: netneuro-api-homolog
+    runtime: python
+    plan: free
+    rootDir: backend
+    autoDeployTrigger: "off"
+    buildCommand: bash build-render.sh
+    startCommand: uv run --no-sync gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 60 --access-logfile - --error-logfile -
+    healthCheckPath: /api/v1/ready/
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DJANGO_TRUST_PROXY_SSL_HEADER
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: netneuro-db-homolog
+          property: connectionString
+databases:
+  - name: netneuro-db-homolog
+    plan: free
+    postgresMajorVersion: "17"
+    ipAllowList: []

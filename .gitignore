@@ -5,6 +5,7 @@ dist/
 .env.*
 !.env.example
 .next/
+.vercel/
 .venv/
 __pycache__/
 *.py[cod]
