@@ -15,15 +15,15 @@ export async function PublicDirectory({ params, path = '/psicologas' }: {
   const page = typeof params.page === 'string' && /^[1-9]\d{0,4}$/.test(params.page) ? Number(params.page) : 1
   const catalog = await listProfessionals(new URLSearchParams({ search, specialty, page: String(page) }))
   const link = (topic: string, number = 1) => `${path}?${new URLSearchParams({ search, specialty: topic, page: String(number) })}#psicologas`
-  return <section id="psicologas" aria-labelledby="catalog-title" className="bg-[#f5f3f8] py-10 sm:py-14">
+  return <section id="psicologas" aria-labelledby="catalog-title" className="bg-[#f5f3f8] py-6 sm:py-8">
     <div className="site-wrap">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div><p className="eyebrow">Encontre sua conexão</p><h1 id="catalog-title" className="section-title mt-3">Encontre sua psicóloga</h1><p className="mt-3 text-muted-foreground">Conheça as profissionais e consulte seus próximos horários.</p></div>
         {(search || specialty || page > 1) && <Link href={`${path}#psicologas`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Limpar filtros e paginação</Link>}
       </div>
       <div className="surface mb-5 p-4"><ProfessionalSearch search={search} specialty={specialty} action={`${path}#psicologas`} /></div>
-      <nav aria-label="Filtrar por especialidade" className="mb-6 flex flex-wrap gap-2">
-        {['', ...publicTopics].map(topic => <Link key={topic} href={link(topic)} className="filter-pill" aria-current={specialty === topic ? 'true' : undefined}>{topic || 'Todas'}</Link>)}
+      <nav aria-label="Filtrar por especialidade" className="mb-6 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap">
+        {['', ...publicTopics].map(topic => <Link key={topic} href={link(topic)} className="filter-pill shrink-0" aria-current={specialty === topic ? 'true' : undefined}>{topic || 'Todas'}</Link>)}
       </nav>
       {catalog === null ? <div role="status" className="surface p-7"><h2 className="text-xl font-semibold">Não foi possível carregar o catálogo.</h2><p className="my-3 text-muted-foreground">Tente novamente em instantes. Não usamos perfis fictícios como substituição.</p><ReloadButton /></div>
         : !catalog.results.length ? <div role="status" className="surface p-7"><h2 className="text-xl font-semibold">{search || specialty ? 'Nenhuma profissional encontrada com esses filtros.' : 'Ainda não há psicólogas publicadas.'}</h2><p className="my-3 text-muted-foreground">Os perfis aparecem após aprovação administrativa. Experimente consultar o catálogo sem filtros.</p><Link href={`${path}#psicologas`} className="inline-flex min-h-11 items-center font-semibold text-primary underline">Ver catálogo sem filtros</Link></div>

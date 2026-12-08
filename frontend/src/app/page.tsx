@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight, Check, Heart, HeartHandshake, MessageCircle, Sparkles, Clock3, Leaf, ChevronDown } from 'lucide-react'
+import { ArrowRight, Heart, HeartHandshake, MessageCircle, Sparkles, Clock3, Leaf, ChevronDown } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { Button } from '@/components/ui/button'
-import { ProfessionalSearch } from '@/components/professional-search'
 import { PublicDirectory } from '@/components/public-directory'
 import { publicTopics } from '@/lib/public-topics'
 
@@ -14,34 +13,15 @@ export default async function HomePage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const params = await searchParams
-  // Preserva links antigos de busca sem misturar o catálogo com a apresentação.
-  if (['search', 'specialty', 'page'].some(key => params[key] !== undefined)) {
-    return <><SiteHeader /><main id="main-content" tabIndex={-1}><PublicDirectory params={params} path="/" /></main><SiteFooter /></>
-  }
   return <>
     <SiteHeader />
     <main id="main-content" tabIndex={-1}>
-      <section aria-labelledby="welcome-title" className="overflow-hidden bg-[#f5f0fa]">
-        <div className="site-wrap grid items-center gap-8 py-10 md:min-h-[530px] md:grid-cols-[1.02fr_1fr] md:gap-14 md:py-12">
-          <div>
-            <p className="eyebrow">Psicologia online</p>
-            <h1 id="welcome-title" className="my-6 text-[44px] font-extrabold leading-[1.06] tracking-[-2px] sm:text-6xl lg:text-[58px] lg:tracking-[-2.6px]">Viver bem começa<br />por <span className="text-primary">cuidar de si.</span></h1>
-            <p className="max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">Encontre uma psicóloga que entende o seu momento. Um espaço de escuta, acolhimento e cuidado, onde quer que você esteja.</p>
-            <div className="mt-7 flex flex-wrap items-center gap-5"><Button asChild size="lg"><Link href="/psicologas">Encontrar minha psicóloga <ArrowRight aria-hidden="true" /></Link></Button><Link href="#como" className="inline-flex min-h-11 items-center text-sm font-bold text-primary">Como funciona</Link></div>
-            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground"><span className="flex items-center gap-2"><Check aria-hidden="true" className="size-4 text-primary" />Escolha com autonomia</span><span className="flex items-center gap-2"><Check aria-hidden="true" className="size-4 text-primary" />Perfis revisados pela administração</span></div>
-          </div>
-          <div className="relative mb-2 md:mb-0">
-            <div className="hero-scene"><Image src="/images/cuidado-online.svg" alt="Ilustração de uma pessoa conversando pelo notebook em um ambiente acolhedor" width={640} height={520} preload className="h-auto w-full" /></div>
-            <div className="absolute bottom-5 left-3 flex max-w-[calc(100%-24px)] items-center gap-3 rounded-xl bg-white p-4 shadow-lg md:-left-6 md:px-6"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Heart aria-hidden="true" className="size-5" /></span><div><p className="text-sm font-bold">No seu tempo, do seu jeito.</p><p className="mt-1 text-xs text-muted-foreground">Cuidado que cabe na sua rotina.</p></div></div>
-          </div>
-        </div>
-      </section>
-      <section aria-label="Encontre sua especialista" className="border-b border-border py-6"><div className="site-wrap"><ProfessionalSearch search="" specialty="" /></div></section>
+      <PublicDirectory params={params} path="/" />
       <section className="site-wrap py-12 sm:py-16" aria-labelledby="topics-title">
         <h2 id="topics-title" className="section-title">O que você gostaria de cuidar hoje?</h2><p className="mb-7 mt-3 text-muted-foreground">Explore os temas e conheça profissionais que podem acompanhar você.</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{publicTopics.map((topic, index) => {
           const Icon = topicIcons[index]
-          return <Link key={topic} className="topic-link" href={`/psicologas?${new URLSearchParams({ specialty: topic })}#psicologas`}><Icon aria-hidden="true" className="size-7 text-primary" />{topic}</Link>
+          return <Link key={topic} className="topic-link" href={`/?${new URLSearchParams({ specialty: topic })}#psicologas`}><Icon aria-hidden="true" className="size-7 text-primary" />{topic}</Link>
         })}</div>
       </section>
       <section id="como" aria-labelledby="steps-title" className="site-wrap grid items-center gap-8 py-10 md:grid-cols-[1fr_1.15fr] md:gap-16 md:py-14">

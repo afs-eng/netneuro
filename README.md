@@ -94,12 +94,14 @@ Acesse http://localhost:3000. O site público é voltado a pacientes e carrega a
 
 | Página | Finalidade |
 | --- | --- |
-| `/` | Apresentação para pacientes, busca e temas; composição roxo/lavanda baseada no modelo V5 |
+| `/` | Busca e catálogo de profissionais publicados logo na entrada, com perfis e horários; temas e apresentação abaixo, mantendo roxo/lavanda |
 | `/psicologas` | Catálogo de psicólogas publicadas, filtros, paginação e agenda mensal ao lado de cada perfil |
 | `/psicologas/{id}` | Perfil público, calendário mensal e consulta por data; ainda sem reserva |
 | `/conta` | Cadastro/login de paciente ou responsável; cadastro separado de menores e acompanhamento do vínculo pendente |
 | `/profissional` | Cadastro/login profissional, dados do próprio perfil e situação da análise |
 | `/demonstracao` | Protótipo anterior, com perfis e operações fictícias; não depende da API |
+
+A página inicial já lista as profissionais publicadas sem exigir uma busca prévia. Busca, filtros e paginação permanecem na raiz; `/psicologas` continua disponível. Sem perfis publicados, informa o estado vazio; com falha da API, informa indisponibilidade sem inventar perfis. Cadastro pendente não aparece automaticamente. Agendamento real continua indisponível.
 
 O link **Sou psicóloga** leva à área profissional. Cada formulário cadastra o perfil correspondente à sua página; não há seletor de papéis misturando as áreas. A autorização real continua no Django. Se a conta conectada pertence ao outro perfil, a interface mostra um link para a área correta, sem conceder novas permissões.
 

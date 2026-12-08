@@ -15,6 +15,7 @@ const profiles = Array.from({ length: 21 }, (_, index) => ({
 }))
 
 let unavailable = false
+let emptyCatalog = false
 let availabilityMode = 'slots'
 let calendarHadCredentials = false
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
@@ -28,7 +29,7 @@ const fixture = createServer((request, response) => {
   if (url.pathname === '/api/v1/professionals/') {
     const search = url.searchParams.get('search') || ''
     const specialty = url.searchParams.get('specialty') || ''
-    const matches = profiles.filter(profile => profile.display_name.includes(search)
+    const matches = (emptyCatalog ? [] : profiles).filter(profile => profile.display_name.includes(search)
       && (!specialty || profile.specialty === specialty))
     const page = Number(url.searchParams.get('page') || 1)
     response.end(JSON.stringify({ count: matches.length,
@@ -118,20 +119,35 @@ test('site público renderiza catálogo no servidor, sem seletor demonstrativo',
   assert.doesNotMatch(page, /Área de demonstração/)
 })
 
-test('layout público oferece busca antecipada, navegação acessível e dúvidas sem JavaScript', async () => {
+test('página inicial abre com catálogo e busca, antes do conteúdo institucional', async () => {
   const page = await html('/')
   assert.match(page, /Pular para o conteúdo/)
   assert.match(page, /id="main-content"/)
   assert.match(page, /aria-label="Navegação no celular"/)
   assert.match(page, /role="search"/)
-  assert.match(page, /Viver bem começa/)
+  assert.match(page, /Psicóloga Fictícia 01/)
+  assert.match(page, /href="\/psicologas\/1"/)
+  assert.match(page, /Calendário de Psicóloga Fictícia 01/)
+  assert.match(page, /action="\/#psicologas"/)
+  assert.equal((page.match(/role="search"/g) || []).length, 1)
+  assert.equal((page.match(/<h1[ >]/g) || []).length, 1)
+  // A ordem visual é verificada no navegador: o streaming pode emitir o HTML
+  // do catálogo assíncrono depois de seções que estão abaixo dele no DOM final.
+  assert.match(page, /id="psicologas"/)
   assert.match(page, /href="\/psicologas"/)
-  assert.match(page, /images\/cuidado-online.svg/)
-  assert.doesNotMatch(page, /Psicóloga Fictícia/)
   assert.match(page, /Perguntas frequentes/)
   assert.match(page, /<summary[^>]*>Preciso criar conta/)
   assert.match(await html('/psicologas'), /Ver perfil e horários/)
-  assert.doesNotMatch(page, /<img[^>]+alt=".*Psicóloga Fictícia/)
+  assert.doesNotMatch(page, /<img[^>]+alt="[^"]*Psicóloga Fictícia/)
+})
+
+test('busca e paginação na página inicial preservam catálogo, contexto e filtros', async () => {
+  const page = await html('/?specialty=Ansiedade&page=2')
+  assert.match(page, /Psicóloga Fictícia 21/)
+  assert.doesNotMatch(page, /Psicóloga Fictícia 01/)
+  assert.match(page, /href="\/\?search=&amp;specialty=Ansiedade&amp;page=1#psicologas"/)
+  assert.match(page, /Perguntas frequentes/)
+  assert.equal((page.match(/role="search"/g) || []).length, 1)
 })
 
 test('filtros e paginação preservam navegação local', async () => {
@@ -149,6 +165,16 @@ test('estado vazio não usa profissionais fictícias como fallback', async () =>
   const page = await html('/?search=sem-correspondencia')
   assert.match(page, /Nenhuma profissional encontrada/)
   assert.doesNotMatch(page, /Psicóloga Fictícia 01/)
+})
+
+test('página inicial sem perfis publicados mantém busca sem inventar profissionais', async () => {
+  emptyCatalog = true
+  try {
+    const page = await html('/')
+    assert.match(page, /Ainda não há psicólogas publicadas/)
+    assert.match(page, /role="search"/)
+    assert.doesNotMatch(page, /Psicóloga Fictícia 01/)
+  } finally { emptyCatalog = false }
 })
 
 test('catálogo apresenta calendários independentes sem controles de reserva', async () => {
@@ -302,6 +328,11 @@ test('falha da API é distinta de catálogo vazio', async () => {
     const page = await html('/psicologas')
     assert.match(page, /Não foi possível carregar o catálogo/)
     assert.doesNotMatch(page, /Ainda não há psicólogas publicadas/)
+    const home = await html('/')
+    assert.match(home, /Não foi possível carregar o catálogo/)
+    assert.match(home, /role="search"/)
+    assert.match(home, /Perguntas frequentes/)
+    assert.doesNotMatch(home, /Ainda não há psicólogas publicadas|Psicóloga Fictícia 01/)
     const profile = await html('/psicologas/1')
     assert.match(profile, /Não foi possível carregar este perfil/)
   } finally { unavailable = false }

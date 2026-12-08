@@ -4,6 +4,10 @@ Direção confirmada pelo usuário em 07/12/2026: divulgação/busca e contrata�
 
 ## Organização do produto
 
+Atualização em 08/12/2026: a página inicial `/` passa a abrir com o catálogo existente, busca por nome/abordagem, filtro por especialidade, perfis e calendários. Não exige clicar em outra página ou pesquisar antes de ver as profissionais publicadas. Temas, apresentação e dúvidas ficam abaixo. Filtros/paginação preservam a raiz e os parâmetros; `/psicologas` continua disponível. O banner ilustrado grande foi retirado da abertura por solicitação do usuário, mantendo roxo/lavanda e as áreas privadas separadas. Sem alteração das regras de aprovação, contratos da API, dados ou disponibilidade de reservas.
+
+Verificação desse incremento: lint, typecheck, build, 18 testes SSR/HTTP, 8 de calendário e 3 de configuração de deploy aprovados. Chromium com API exclusivamente sintética local: 1440×900 e 390×844, busca/limpeza de filtros na raiz, catálogo antes do conteúdo institucional, primeiro card dentro da viewport e sem overflow horizontal global; filtros rápidos têm rolagem horizontal no celular. Atalho de conteúdo e foco por teclado conferidos, sem erros de console na navegação final. Não prova operação do ambiente publicado nem aprovação de perfis reais. Sem alteração no backend ou deploy executado.
+
 | Ambiente | Público e finalidade | Situação |
 | --- | --- | --- |
 | Site público (`/`, `/psicologas`, `/psicologas/{id}`) | Divulgação de profissionais, busca, perfil e horários; destino da jornada: escolher, agendar e pagar | Catálogo/perfis/horários implementados; reserva e pagamento pendentes |
