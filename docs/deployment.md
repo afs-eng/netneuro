@@ -106,6 +106,12 @@ Não duplicar rewrites em `vercel.json`: o `next.config.ts` já encaminha `/api/
 
 Login via frontend e login direto no Django Admin têm cookies host-only distintos. Não definir `SESSION_COOKIE_DOMAIN=.vercel.app`/`.onrender.com` ou compartilhar cookies entre todos os projetos. A permanência da sessão, a rotação de CSRF e o encaminhamento dos cookies precisam ser conferidos no ambiente hospedado: testes locais não validam a infraestrutura Vercel/Render.
 
+### Transição para acesso por e-mail
+
+Os formulários passam a cadastrar nome, sobrenome, e-mail e senha, sem pedir username; o login público usa e-mail e senha. Nomes podem se repetir. O banco impede e-mails não vazios repetidos, ignorando caixa e espaços externos. Identificadores internos, senhas e vínculos existentes não são reescritos. Contas antigas sem e-mail ficam preservadas, mas precisam de correção administrativa autorizada para usar o novo formulário. O Admin continua aceitando seu username atual.
+
+Antes de publicar o frontend, concluir e verificar a atualização do backend: `accounts/0003` bloqueia a migração se encontrar duplicidades, sem imprimir endereços nem escolher uma conta; `accounts/0004` instala a restrição. Se o build bloquear, interromper a publicação e revisar as contas por procedimento autorizado, sem apagar registros, inventar e-mails ou expor dados nos logs. Não houve inspeção ou migração do banco hospedado pelo agente. A API mantém temporariamente cadastro/login por username para clientes antigos durante a transição; não enviar email e username juntos no login. Esta mudança não verifica a posse do e-mail nem implementa recuperação de senha.
+
 ## 4. Smoke test após deploy autorizado
 
 Usar exclusivamente contas e perfis sintéticos. A publicação **não foi feita pelo agente**. Playwright deste projeto fica limitado a serviços locais; as verificações remotas abaixo são manuais pelo operador, sem compartilhar cookies ou credenciais:

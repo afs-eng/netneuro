@@ -103,7 +103,8 @@ class CsrfSettingsTests(SimpleTestCase):
                                    HTTP_ORIGIN="https://synthetic-web.vercel.app",
                                    HTTP_X_CSRFTOKEN=token)
             self.assertEqual(response.status_code, 400)
-            self.assertIn("username", response.data)
+            self.assertIn("email", response.data)
+            self.assertIn("password", response.data)
             self.assertEqual(client.post(reverse("auth-register"), {}, format="json", **headers,
                                          HTTP_ORIGIN="https://synthetic-web.vercel.app").status_code,
                              403)
@@ -122,7 +123,8 @@ class CsrfSettingsTests(SimpleTestCase):
                                        HTTP_X_CSRFTOKEN=token)
                 # Payload vazio não cria conta: comprova que passou pelo CSRF até o serializer.
                 self.assertEqual(response.status_code, 400)
-                self.assertIn("username", response.data)
+                self.assertIn("email", response.data)
+                self.assertIn("password", response.data)
 
     def test_development_defaults_do_not_bypass_csrf_or_accept_other_origins(self):
         settings = self.load_settings(debug=True)

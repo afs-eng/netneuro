@@ -82,7 +82,7 @@ class LoginView(PublicAuthView):
         serializer.is_valid(raise_exception=True)
         user = authenticate(request=request, **serializer.validated_data)
         if user is None:
-            return Response({"detail": "Usuário ou senha inválidos."}, status=400)
+            return Response({"detail": "E-mail ou senha inválidos."}, status=400)
         login(request, user)
         return Response(CurrentUserSerializer(user).data)
 

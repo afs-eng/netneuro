@@ -68,8 +68,8 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
         form.reset()
         setRegister(false)
         setMessage(audience === 'professional'
-          ? 'Cadastro profissional criado e aguardando revisão. Entre com seu nome de usuário e senha.'
-          : 'Conta criada. Entre com seu nome de usuário e senha.')
+          ? 'Cadastro profissional criado e aguardando revisão. Entre com seu e-mail e senha.'
+          : 'Conta criada. Entre com seu e-mail e senha.')
       } else setAccount(await response.json())
     } catch (error) {
       setError(error instanceof Error && !(error instanceof TypeError)
@@ -150,10 +150,13 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
           <h2 className="mb-6 text-xl font-semibold tracking-tight">{audience === 'professional'
             ? register ? 'Cadastrar perfil profissional' : 'Entrar no portal profissional'
             : register ? 'Criar conta de paciente ou responsável' : 'Entrar na área do paciente'}</h2>
+          <p className="mb-5 text-sm !text-foreground">{register
+            ? 'Nomes podem se repetir. Use seu próprio e-mail: ele identifica uma única conta. Cadastre também uma senha.'
+            : 'Entre com o e-mail informado no cadastro e sua senha. Não é necessário um nome de usuário.'}</p>
           <form onSubmit={submit} className="space-y-4" key={register ? 'register' : 'login'}>
             <fieldset disabled={busy} className="space-y-4">
               <legend className="sr-only">{register ? 'Dados para cadastro' : 'Dados de acesso'}</legend>
-              {field('username', 'text', 'username')}
+              {!register && field('email', 'email', 'username', 254)}
               {register && <>
                 {field('first_name', 'text', 'given-name')}
                 {field('last_name', 'text', 'family-name')}

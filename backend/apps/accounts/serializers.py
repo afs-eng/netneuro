@@ -1,6 +1,10 @@
+import uuid
+
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Value
+from django.db.models.functions import Lower, Trim
 from rest_framework import serializers
 
 from apps.professionals.models import Professional
@@ -29,6 +33,18 @@ class RegistrationSerializer(serializers.ModelSerializer):
         model = User
         fields = ("username", "password", "first_name", "last_name", "email", "role",
                   "crp", "specialty", "approach")
+        # Compatibilidade temporária com o frontend anterior. Novos formulários omitem username.
+        extra_kwargs = {"username": {"required": False}}
+
+    def validate_email(self, value):
+        value = value.strip()
+        if User.objects.annotate(email_key=Lower(Trim("email"))).filter(
+            email_key=Lower(Trim(Value(value))),
+        ).exists():
+            raise serializers.ValidationError(
+                "Não foi possível criar a conta com esses dados. Se já tem cadastro, tente entrar.",
+            )
+        return value
 
     def to_internal_value(self, data):
         if not isinstance(data, dict):
@@ -65,6 +81,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
             field: validated_data.pop(field) for field in ("crp", "specialty", "approach")
             if field in validated_data
         }
+        validated_data.setdefault("username", f"account_{uuid.uuid4().hex}")
         user = User.objects.create_user(**validated_data)
         if user.role == User.Role.PROFESSIONAL:
             Professional.objects.create(
@@ -74,5 +91,19 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
 
 class LoginSerializer(serializers.Serializer):
-    username = serializers.CharField(max_length=150)
+    email = serializers.EmailField(max_length=254, required=False)
+    # Remover apenas em incremento posterior, depois de drenar clientes antigos.
+    username = serializers.CharField(max_length=150, required=False)
     password = serializers.CharField(trim_whitespace=False, max_length=128, write_only=True)
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict) and set(data) - set(self.fields):
+            raise serializers.ValidationError("O login contém campos não permitidos.")
+        return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        if ("email" in attrs) == ("username" in attrs):
+            raise serializers.ValidationError("Informe e-mail e senha para entrar.")
+        if "email" in attrs:
+            attrs["email"] = attrs["email"].strip()
+        return attrs
