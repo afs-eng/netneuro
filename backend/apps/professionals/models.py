@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 
 
@@ -14,6 +15,11 @@ class Professional(models.Model):
     specialty = models.CharField("especialidade", max_length=120)
     approach = models.CharField("abordagem", max_length=150)
     bio = models.TextField("apresentação", max_length=2000, blank=True)
+    whatsapp_phone = models.CharField(
+        "WhatsApp privado para atendimentos", max_length=16, blank=True, default="",
+        validators=[RegexValidator(r"\A\+[1-9][0-9]{7,14}\Z",
+                                   "Informe +, código do país, DDD e número, somente dígitos.")],
+    )
     review_status = models.CharField(
         "situação", max_length=20, choices=ReviewStatus.choices, default=ReviewStatus.PENDING
     )

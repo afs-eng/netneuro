@@ -1,8 +1,13 @@
 # Reservas e consultas adultas — desenvolvimento
 
-Incremento de 08/12/2026. **Não é um fluxo completo até a videochamada.** Reserva e
-gestão da consulta foram implementadas; PSP, webhook, cobrança, reembolso efetivo e
-provedor de vídeo não foram integrados. Não usar dinheiro nem informações reais.
+Incrementos iniciados em 08/12/2026. **Não é atendimento real liberado.** Reserva,
+gestão e adaptador PayPal Sandbox (pedido/captura/verificação/webhook) implementados;
+teste externo com conta PayPal, reembolso efetivo e provedor de vídeo ainda pendentes.
+Não usar dinheiro nem informações reais. O QA local do adaptador usa transporte fictício.
+
+Atualização: usuário escolheu temporariamente **WhatsApp da própria profissional**,
+não sala de vídeo integrada. O contato privado foi implementado conforme seção abaixo;
+isso não habilita reservas hospedadas. Pagamento usa apenas sandbox quando configurado.
 
 ## Contrato implementado
 
@@ -28,16 +33,64 @@ provedor de vídeo não foram integrados. Não usar dinheiro nem informações r
   A trava do paciente também protege contra consultas simultâneas com profissionais
   diferentes. SQLite não valida esses locks.
 
-## Pagamento: porta interna, não integração
+## Pagamento: adaptador PayPal Sandbox
 
-`apps.patients.bookings.apply_verified_payment` é uma **porta interna** para o futuro
-adaptador, exercitada somente por testes sintéticos neste incremento. Não há endpoint
-de confirmação, botão de pagamento aprovado nem ação de admin que invoque essa porta.
+`apps.patients.paypal` implementa Orders v2 exclusivamente em
+`https://api-m.sandbox.paypal.com`, sem opção de selecionar Live. Não há SDK novo,
+Pix, cartão coletado pela plataforma, split ou repasse. Use conta Personal de sandbox
+no checkout externo e somente cadastros fictícios na aplicação.
 
-O adaptador futuro deve autenticar a notificação, consultar o PSP, conferir recebedor,
-referência da cobrança, valor, moeda, ambiente e situação aprovada antes de chamá-la.
-Não passar corpo de webhook/navegador diretamente à função. Ainda falta implementar
-assinatura, criação da cobrança, consulta, estornos, retries e conciliação programada.
+- `POST checkout/` cria/reutiliza um pedido por reserva (`PayPalSandboxOrder`).
+  Preço/moeda e referência vêm do backend; recebedor é a Business de sandbox
+  configurada. Envia apenas referência opaca e valor, sem nome de paciente,
+  profissional, diagnóstico ou informações clínicas.
+- Criação e captura usam chaves idempotentes distintas e persistentes. Rede fora
+  dos locks do agendamento; cancelamento/expiração concorrente impede confirmação
+  indevida e encaminha eventual recebimento à análise pelo núcleo existente.
+- `POST verify-payment/`, exclusivo do paciente participante, consulta o pedido
+  armazenado. Se aprovado e a reserva ainda for elegível/vigente, captura e consulta
+  novamente. Só recebimento COMPLETED, com recebedor/referência/valor/moeda
+  conferidos no PayPal, passa à porta interna. Voltar do checkout não confirma.
+- Captura não é iniciada depois da expiração/cancelamento. Recebimentos já
+  concluídos continuam verificáveis após o prazo; o núcleo decide confirmação
+  tardia elegível versus análise, sem tomar horário de outra reserva.
+- Endpoint de aprovação retornado ao navegador aceita apenas checkoutnow no host
+  `www.sandbox.paypal.com`; cliente HTTP não segue redirects, tem timeout e
+  limite de resposta e não imprime payloads/credenciais/erros brutos do PSP.
+- Webhook `POST /api/v1/payments/paypal/sandbox/webhook/` não usa sessão: autentica
+  com a API de verificação de assinatura PayPal e o webhook ID configurado. Preserva
+  bytes do evento ao verificar; não visita cert_url nem links enviados pelo chamador.
+  Para `CHECKOUT.ORDER.APPROVED` e `PAYMENT.CAPTURE.COMPLETED`, usa apenas o pedido
+  já vinculado no banco e consulta a API; não usa valor ou status do corpo como prova.
+  Repetições produzem o mesmo recibo, sem duplicar confirmação. Falhas retornam erro
+  para permitir retry, não HTTP 200 alegando processamento.
+- Conciliação operacional sem nova captura:
+  `uv run python manage.py reconcile_paypal_sandbox --limit 100 --after-id 0`.
+  Paginação por cursor técnico; imprime contagens, não dados do pagador. Pedidos
+  pendentes/falhas causam saída não zero. Executar apenas com ambiente local e
+  dados sintéticos revisados; nenhum scheduler foi ativado.
+
+Configuração e roteiro do teste externo: `docs/deployment.md`, seção PayPal.
+Homologação hospedada agora possui opt-in `NETNEURO_HOMOLOGATION=true`, mantendo
+DEBUG desativado e prontuário bloqueado. Requer credenciais completas, webhook,
+origem HTTPS confiável e allowlist `SANDBOX_TEST_USER_IDS` para ambos os usuários
+fictícios. Não foi ativada no Render. O roteiro hospedado prevalece sobre as
+referências históricas a `BOOKINGS_ENABLED = DEBUG` e testes somente locais.
+Migração aditiva `patients/0007`, gerada pelo Django. Não foi aplicada a bancos
+persistentes existentes ou remotos pelo agente. Tests/QA não provam comunicação
+com PayPal: OAuth, captura externa e entrega de webhook real aguardam teste do operador.
+Reembolso, disputa, reversão, taxas, recebimentos reais e automação agendada ainda
+não são implementados. Não liberar operação real apenas porque o sandbox funciona.
+
+### Porta de confirmação financeira
+
+`apps.patients.bookings.apply_verified_payment` é uma **porta interna**, agora chamada
+pelo adaptador após consulta verificada ao PSP. Não há endpoint para aprovar por
+dados do navegador, botão de pagamento aprovado ou ação equivalente de admin.
+
+O adaptador autentica a notificação e consulta o PSP, conferindo recebedor,
+referência, valor, moeda, ambiente e situação antes de chamá-la. Não passar corpo de
+webhook/navegador diretamente à função. Estornos e conciliação programada pendentes.
 
 A porta interna registra um recibo com unicidade por provedor/identificador e:
 
@@ -49,8 +102,9 @@ A porta interna registra um recibo com unicidade por provedor/identificador e:
   não houver nova ocupação. Caso contrário, análise, nunca roubo da vaga seguinte.
 - Não reativa reserva cancelada nem vínculo encerrado e não realiza reembolso.
 
-`checkout/` responde 503 para reserva vigente: nenhuma cobrança gerada. A validade do
-Pix versus os 15 minutos permanece pendente de validação com o produto contratado.
+`checkout/` responde 503 sem configuração/serviço disponível. O prazo local de 15
+minutos não depende do prazo de aprovação PayPal: o backend recusa iniciar captura
+após expirar. Pix continua fora do escopo deste adaptador.
 Retorno do checkout, comprovante ou relógio do navegador não autorizam confirmação.
 
 ## Cancelamento, remarcação e desfecho
@@ -99,6 +153,37 @@ e foi preservado. O modelo comercial continua o aprovado, não o SaaS da referê
 
 ## Como verificar localmente
 
+### Contato externo pelo WhatsApp
+
+- A profissional informa/remove `whatsapp_phone` em Meu perfil → Editar perfil.
+  Formato internacional com `+` e de 8 a 15 dígitos, sem espaços; a validação é
+  sintática, não verifica posse do número nem existência de conta WhatsApp.
+- Campo privado, ausente dos serializers públicos e das listagens/detalhes de consulta.
+  Alterar somente o telefone mantém a aprovação; dados públicos continuam voltando
+  para análise. Revisão otimista e bloqueio de perfil suspenso preservados.
+- `POST /api/v1/me/consultations/{id}/contact/` com corpo vazio e CSRF: apenas
+  participante autenticado, consulta paga/confirmada, sem análise pendente, antes do
+  fim previsto e com elegibilidade/vínculo atual válidos. Não é janela de entrada em
+  sala: o contato pode ser consultado desde a confirmação, não só no início previsto.
+  Retorna apenas canal e telefone com `no-store`; número ausente retorna 503.
+- Paciente clica em Consultar WhatsApp e depois Abrir conversa (nova aba). O link
+  `https://wa.me/<digitos>` não leva texto, identidade ou dados clínicos; sem referrer.
+  Não se envia mensagem automaticamente e a videochamada precisa ser iniciada
+  manualmente no WhatsApp. Aviso informa saída da plataforma e exposição dos números.
+- Não há API de WhatsApp, sala privada, token de vídeo, gravação, presença automática
+  ou comprovação de atendimento. Uma vez compartilhado, o número pode ser guardado
+  pelo destinatário: cancelamento impede novas consultas à API, não revoga o contato
+  já conhecido nem impede contato fora da plataforma.
+- `room/` continua sem provedor integrado; `BOOKINGS_ENABLED` e bloqueio clínico
+  não foram alterados. Nenhuma chamada externa real foi testada. Pagamento em sandbox
+  depende da configuração completa e do teste externo com a conta PayPal Sandbox.
+
+Referência técnica: [WhatsApp — click to chat](https://faq.whatsapp.com/5913398998672934).
+Migração aditiva `professionals/0005`, gerada pelo Django, mantém telefone vazio
+nos perfis existentes; não preencher por inferência nem extrair telefones de `aux/`.
+
+### Reservas e pagamento sintético
+
 Migração nova: `patients/0006`. Foi gerada pelo Django e exercitada nos bancos
 efêmeros de teste/QA; **não aplicada ao banco persistente do usuário ou remoto**.
 Depois de confirmar sua configuração exclusiva de desenvolvimento e proteger os
@@ -111,10 +196,13 @@ Com a API e frontend locais iniciados:
 2. Paciente completa autocadastro em Meus acompanhamentos e solicita o vínculo.
 3. Profissional aceita em Meus pacientes. Retornar ao catálogo e escolher horário.
 4. Login do paciente, revisão, aceite das regras e reserva em Minhas consultas.
-5. Verificar não confirmação, expiração, indisponibilidade no catálogo, cancelamento
-   e mesma reserva na área da profissional. Não haverá QR Code ou vídeo funcional.
-6. Confirmação, remarcação de consulta paga e faltas são exercitadas automaticamente
-   por recibos sintéticos nos testes abaixo, não por uma cobrança externa.
+5. Configurar PayPal Sandbox conforme `deployment.md`. Preparar pagamento de teste,
+   abrir checkout externo, aprovar com Personal de sandbox, voltar e verificar.
+   Sem configuração, haverá erro explícito, nunca aprovação simulada.
+6. Conferir confirmação nas duas áreas e consultar WhatsApp. Abrir conversa não é
+   comprovação de presença; não há vídeo interno ou QR Code Pix.
+7. Confirmação, remarcação, faltas e falhas de PSP também são exercitadas por respostas
+   e recibos sintéticos nos testes. Isso não substitui teste externo com PayPal.
 
 Comandos (a partir de `backend/`):
 
@@ -128,7 +216,7 @@ uv run python manage.py makemigrations --check --dry-run --settings=config.test_
 Também executar a suíte com PostgreSQL exclusivamente local, como exigido no
 `AGENTS.md`, além de lint/typecheck/build e `node --test frontend/tests/*.test.mjs`.
 
-## Evidência e limites
+## Evidência inicial das reservas (antes do adaptador PayPal)
 
 - RED inicial: seis regressões novas falharam com 404, pois as rotas não existiam.
   Após implementação, o mesmo alvo passou; casos adicionais cobrem recibos,

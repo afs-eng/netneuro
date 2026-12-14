@@ -17,6 +17,7 @@ from .models import CareRelationship, Consultation, ConsultationEvent, Patient, 
 from .test_care import professional
 
 
+@override_settings(PAYPAL_SANDBOX_CLIENT_ID="")
 class BookingTests(APITestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="booking-patient")

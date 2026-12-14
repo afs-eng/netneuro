@@ -1,8 +1,125 @@
 # Ponto de retomada — NetNeuro
 
-Atualizado em 07/12/2026, após o incremento de cadastro de responsável e menor aprovado pelo usuário na retomada. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
+Atualizado em 14/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
 
 ## Objetivo ativo
+
+### Backup local concluído em 14/12/2026
+
+Atualização 14/12/2026: o assistente temporário abaixo foi substituído por
+`bash scripts/backup-render.sh` na raiz (Linux/WSL, Docker local ativo,
+pg_dump 18, GnuPG e certificados do sistema). O teste `bash scripts/backup-render.sh --test`
+passou com dados fictícios, incluindo rejeição de senha incorreta e restauração
+em PostgreSQL 18 isolado sem rede (tmpfs de 2 GiB). Para o banco real, guardar
+a senha separadamente, usar a External Database URL de bd-netneuro só no terminal
+e revogar o IP temporário mesmo se houver falha. Em `~/Backups/netneuro/<execução>/`,
+`verification.json` com `database_restore=PASS` indica restauração sem donos/ACLs
+e presença de migrações Django. O operador executou a cópia criptografada de
+`bd-netneuro`; conferidos PASS e SHA-256 do arquivo. O operador confirmou pelo
+painel o bloqueio de todo acesso público. Após o bloqueio, `/api/v1/ready/`
+retornou `ok` no Render e via Vercel na versão já hospedada.
+
+Pré-publicação: 199 testes aprovados em PostgreSQL 18 descartável, 32 no Node,
+Ruff, lint, typecheck, build e consistência de migrações aprovados. As duas novas
+migrações locais criam a tabela de pedidos Sandbox e adicionam WhatsApp opcional.
+Próximo passo: confirmar DEBUG e homologação desativados no serviço e seguir
+`docs/deployment.md` §4 para publicar. PayPal externo ainda não validado.
+
+#### Histórico anterior ao backup (superado)
+
+Usuário informou não ter backup de `bd-netneuro`, autorizou cópia criptografada
+nesta máquina e confirmou PostgreSQL 18 no Render. Clientes locais pg_dump e
+pg_restore são 18.6; GnuPG disponível. Servidor PostgreSQL 18 local não encontrado;
+não instalar nem usar o PostgreSQL 17 do compose para provar restore de dump 18.
+Assistente descartável em `/tmp/opencode/netneuro-backup-wizard.sh`, com helper
+`netneuro-backup-private.py`: operador libera somente seu IP temporariamente,
+informa URL oculta no terminal, escolhe senha, copia via TLS verificado/read-only
+e criptografa em fluxo para `~/Backups/netneuro/<execução>/database.dump.gpg`.
+Não lê `.env`, não salva conexão/senha, não exibe dados nem restaura sobre o banco.
+Após decifrar/ler integralmente o arquivo sem exibir SQL, escreve verification.json
+com hash, tamanho e **database_restore=PENDING**; depois solicita revogar a regra
+temporária. A leitura do arquivo não prova recuperação em servidor PostgreSQL.
+Sintaxe Bash e 4 testes sintéticos do helper aprovados (URL/TLS, ausência de TTY,
+GPG ida/volta/senha errada, falha de pipeline). Nenhuma conexão Render ou cópia
+real foi executada pelo agente. Execução e restauração isolada continuam pendentes;
+não publicar migrações com base apenas na preparação deste assistente.
+
+### Atualização: homologação Vercel + Render autorizada pelo usuário
+
+Preparado opt-in `NETNEURO_HOMOLOGATION` com `DJANGO_DEBUG=false`, credenciais
+Sandbox completas (incluindo webhook), origem HTTPS exata em CSRF e proxy seguro.
+`BOOKINGS_ENABLED = DEBUG or NETNEURO_HOMOLOGATION`; referências abaixo à expressão
+antiga são históricas. `CLINICAL_DRAFTS_ENABLED = DEBUG` permanece inalterado.
+Allowlist `SANDBOX_TEST_USER_IDS` exige IDs dos usuários fictícios paciente E
+profissional, sem autorização automática para staff/novos cadastros. Configuração
+incompleta impede inicialização com erro sanitizado. Novos testes em
+`test_hosted_sandbox.py` e `test_security_settings.py`; Blueprint lista variáveis,
+mas não modifica serviço manual existente. Roteiro em `docs/deployment.md`, seção 4.
+
+Nenhuma publicação, acesso ao banco remoto, leitura de credenciais ou alteração de
+painel foi executada pelo agente. Backup e restauração isolada confirmados acima.
+Não criar outro Blueprint
+ou substituir `bd-netneuro`. Depois, publicar bloqueado, configurar PayPal/webhook e
+testers no Render e só então ativar. QA PayPal externo e QA hospedado pendentes.
+
+Verificação deste incremento: Ruff aprovado, PostgreSQL 199 testes aprovados,
+SQLite 199 encontrados/14 pulados, migrações consistentes, lint/typecheck/build
+aprovados e 32 testes Node aprovados. Um teste SSR detectou mudança na frase de
+alerta sintético; preservada a frase e reexecutados build e suíte com sucesso.
+Não foi repetido QA interativo em navegador neste incremento de configuração.
+
+Autoavaliação (1–5): precisão 4 (testes locais, sem prova da infraestrutura remota);
+completude 3 (ativação hospedada e backup pendentes); clareza 4 (roteiro explícito,
+mas histórico abaixo ainda descreve etapas locais); ação 4 (ordem e variáveis
+documentadas, painéis exigem operador); concisão 4 (histórico extenso preservado).
+Média 3,8. Prioridades: confirmar recuperação do banco; configurar e testar a
+homologação remota; consolidar o histórico após publicação. O resultado deve ser
+avaliado como preparação testada, não como entrega hospedada concluída.
+
+Adaptador PayPal Sandbox implementado após autorização do usuário: Orders v2 via
+HTTP padrão, OAuth somente no backend, origem API fixa sandbox, sem novo SDK ou
+opção Live. `checkout/` cria/reutiliza pedido com referência opaca/valor/moeda/recebedor;
+`verify-payment/` consulta, captura aprovação elegível e consulta novamente antes de
+usar a porta financeira existente. Chaves persistentes e idempotentes; timeout e
+erros sanitizados; URL de aprovação restrita ao checkout sandbox. Adicionados
+`PAYPAL_SANDBOX_MERCHANT_ID`, `PAYPAL_SANDBOX_RETURN_ORIGIN` e webhook ID opcional
+ao exemplo/settings. Usuário ainda precisa preencher os novos campos pessoalmente.
+Não foi aberto `.env` nem feita chamada externa usando suas credenciais.
+
+Webhook de sandbox verifica assinatura pela API oficial, preserva corpo bruto e
+consulta pedido previamente vinculado; não confia nos dados financeiros do evento.
+Comando `reconcile_paypal_sandbox` recupera recebimentos sem iniciar captura; sem
+scheduler. Migração aditiva `patients/0007` gerada pelo Django, somente exercitada
+em bancos efêmeros. UI permite preparar checkout, abrir sandbox e verificar; contato
+WhatsApp só após confirmação. `BOOKINGS_ENABLED = DEBUG` e bloqueio clínico mantidos;
+sem Pix, reembolso efetivo, repasse, vídeo interno ou publicação. Roteiro e requisitos
+do teste externo em `docs/deployment.md`; não declarar integração externa validada
+ou fluxo hospedado concluído com base nos mocks.
+
+Evidência do adaptador: Ruff, 194 testes PostgreSQL, SQLite 194 encontrados/14 pulados,
+consistência de migrações, lint/typecheck/build, 32 testes Node e diff sem erros
+aprovados. QA Chromium local com banco PostgreSQL efêmero e transporte PayPal
+substituído em processo descartável: preparar pedido/link → captura/verificação
+sintéticas → confirmação nas duas áreas → contato WhatsApp. Repetir verificação e
+recarregar não duplicou recibo. Corrigida colisão de keys React entre pagamento e
+contato, que duplicava blocos visualmente; repetição final manteve um de cada.
+Sem overflow em 1440/390 px, resultado recebe foco, 403 esperado em sessão anônima.
+Nenhum link externo foi aberto, nenhuma chamada PayPal/WhatsApp real executada,
+nenhuma credencial real lida. Servidores próprios encerrados e banco QA removido.
+Não foram medidos cobertura percentual nem feitos teste sandbox externo, review
+independente ou prova operacional de webhook/reembolso/backup hospedado.
+
+Preparação PayPal Sandbox: usuário criou contas Business/Personal e app REST NetNeuro.
+Adicionados `PAYPAL_SANDBOX_CLIENT_ID` e `PAYPAL_SANDBOX_CLIENT_SECRET`, opcionais e
+vazios por padrão, ao settings e `backend/.env.example`; procedimento protegido em
+`docs/deployment.md`. Nenhuma credencial real foi lida/preenchida, nenhum `.env` foi
+alterado e nenhuma chamada PayPal foi feita. Isso **não implementa** checkout,
+captura/webhook/conciliação nem habilita agendamento hospedado. Próxima etapa é
+implementar o adaptador sandbox, com idempotência, validação financeira e de recebedor.
+
+WhatsApp em 08/12/2026: usuário escolheu temporariamente os telefones das próprias profissionais. Implementado campo privado `whatsapp_phone`, edição com revisão sem despublicar ao mudar só o número, migração aditiva `professionals/0005` e `POST contact/` restrito aos participantes de consulta paga/confirmada, elegível, sem análise e antes do fim. Telefone não integra catálogo ou listagens; consulta explícita com CSRF/no-store. Paciente recebe aviso e link externo sem texto/dados clínicos; chamada manual, sem presença/gravação ou sala integrada. Não foi aberto WhatsApp nem enviada mensagem. Confirmação no QA continua recibo sintético interno, não sandbox externo. Provedor/conta de pagamento pendentes; bloqueios de agendamento hospedado e prontuário preservados. Contrato detalhado em `docs/consultations.md`. Sem alteração remota ou publicação; trabalho anterior de e-mail preservado.
+
+Verificação do contato: Ruff, 183 testes PostgreSQL, SQLite 183 encontrados/14 pulados, consistência de migrações, lint/typecheck/build, 32 testes Node e diff sem erros aprovados. QA Chromium local com PostgreSQL efêmero: profissional salva telefone; paciente acessa consulta confirmada por recibo sintético interno e revela link sem navegar externamente; foco no resultado e ausência de overflow em 1440 e 390 px. Console apresentou 403 esperado da sessão anônima. Servidores próprios encerrados com SIGTERM e banco sintético removido. Migração nova não aplicada a dados persistentes existentes nem remotos. Não foi realizada chamada WhatsApp ou cobrança sandbox real; fluxo completo hospedado continua pendente.
 
 Incremento de acesso por e-mail em 08/12/2026: cadastro público com nome/sobrenome/e-mail/senha, sem username visível; login por e-mail/senha para pacientes, responsáveis e profissionais. Nomes repetidos permitidos; restrição `Lower(Trim(email))` para e-mails não vazios. Migrações `accounts/0003` (checagem sem dados pessoais nos logs) e `0004` (constraint) geradas pelo Django; duplicidades bloqueiam sem alterar contas. Contas antigas, senhas, vínculos, Admin por username e API anterior preservados. Contas legadas sem e-mail precisam de revisão administrativa autorizada para acessar pelo novo formulário. Backend deve ser publicado/verificado antes do frontend; ver `docs/deployment.md`. Não implementados verificação de posse do e-mail ou recuperação de senha. Nenhuma alteração remota, commit/push/deploy executado pelo agente.
 

@@ -42,7 +42,7 @@ export function ConsultationsWorkspace({ audience, selection }: {
     fetch(`/api/v1/me/consultations/?page=${page}`, {
       cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
     }).then(async response => {
-      if (response.status === 503) throw new Error('Agendamento disponível somente no desenvolvimento local. Pagamento e vídeo ainda não estão integrados.')
+      if (response.status === 503) throw new Error('Agendamento de teste ainda não habilitado neste ambiente. Aguarde a configuração da homologação e do PayPal Sandbox.')
       if (!response.ok) throw new Error(await responseError(response))
       const data: ConsultationPage = await response.json()
       if (!controller.signal.aborted) setRecords(data)
@@ -84,7 +84,7 @@ export function ConsultationsWorkspace({ audience, selection }: {
 
   return <section className="my-6 min-w-0 space-y-5" aria-labelledby="consultations-title" aria-busy={loading || busy}>
     <h2 id="consultations-title" className="text-xl font-semibold">{audience === 'patient' ? 'Minhas consultas e reservas' : 'Consultas e reservas dos meus pacientes'}</h2>
-    <p className="rounded-xl bg-secondary p-4 text-sm">Desenvolvimento com dados fictícios. Nenhuma cobrança ou videochamada real está disponível. A consulta só será confirmada após pagamento verificado pelo backend.</p>
+    <p className="rounded-xl bg-secondary p-4 text-sm">Ambiente de teste com dados fictícios. Checkout PayPal exclusivamente Sandbox, sem dinheiro real; use uma conta Personal de teste, nunca sua conta real. Atendimento previsto pelo WhatsApp da profissional, fora da plataforma. Somente a verificação no backend confirma a consulta. Pix e reembolso automático não estão integrados.</p>
     <div ref={feedback} tabIndex={-1}>{error && <p role="alert" className="!text-destructive">{error}</p>}{message && <p role="status">{message}</p>}</div>
     {loadError && <p role="alert" className="!text-destructive">{loadError}</p>}
     <Button variant="outline" disabled={busy || loading} onClick={() => refresh()}>Recarregar consultas</Button>
@@ -103,7 +103,7 @@ export function ConsultationsWorkspace({ audience, selection }: {
       <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1 size-5 shrink-0" aria-describedby="booking-policy" />Li e aceito as regras de teste — versão 08/12/2026. Não estou realizando um pagamento real.</label>
       <Button className="h-auto min-h-11 whitespace-normal" disabled={!accepted || busy || loading || !!loadError} onClick={() => void mutate('/api/v1/me/consultations/', {
         professional: selection.professionalId, starts_at: selection.startsAt, policy_version: '2026-12-08',
-      })}>Reservar horário para teste local</Button>
+      })}>Reservar horário de teste</Button>
     </section>}
     {loading ? <p role="status">Carregando consultas…</p> : records && <>
       {!records.results.length && <p>Nenhuma consulta ou reserva nesta conta.</p>}
@@ -115,13 +115,15 @@ export function ConsultationsWorkspace({ audience, selection }: {
           <p className="font-semibold">{consultationStatuses[expired ? 'expired' : row.status]}</p>
           <p className="text-sm">{paymentStatuses[row.payment_status]}</p>
           {row.needs_review && <p role="status" className="text-sm">Requer análise administrativa. Não representa reembolso concluído ou decisão sobre falta.</p>}
-          {row.status === 'reserved' && !expired && <p className="text-sm">Reserva válida até {consultationDate(row.expires_at)} (Brasília). Não pague: integração Pix pendente.</p>}
+          {row.status === 'reserved' && !expired && <p className="text-sm">Reserva válida até {consultationDate(row.expires_at)} (Brasília). Conclua o teste antes do prazo. Não há cobrança Pix nem dinheiro real.</p>}
           <div className="flex flex-wrap gap-2">
-            {audience === 'patient' && row.status === 'reserved' && !expired && <Button disabled>Pix ainda não disponível</Button>}
-            {row.status === 'confirmed' && <Button disabled>Sala de vídeo ainda não integrada</Button>}
             {((row.status === 'reserved' && !expired) || row.status === 'confirmed') && <Button variant="outline" disabled={busy} onClick={() => { setEditing(null); setConfirm({ row }) }}>{row.status === 'reserved' ? 'Cancelar reserva' : 'Solicitar cancelamento'}</Button>}
             {audience === 'patient' && row.status === 'confirmed' && <Button variant="outline" disabled={busy || row.needs_review} onClick={() => { setConfirm(null); setEditing(row.id) }}>Remarcar consulta</Button>}
           </div>
+          {audience === 'patient' && ((row.status === 'reserved' && !expired) || row.paypal_checkout_started) && <PayPalCheckout key={`paypal-${row.id}-${row.revision}`} row={row} expired={expired} disabled={busy} onVerified={() => refresh()} />}
+          {row.status === 'confirmed' && (audience === 'patient'
+            ? <ConsultationContact key={`contact-${row.id}-${row.revision}`} id={row.id} disabled={busy || row.needs_review} />
+            : <p className="text-sm">O paciente poderá consultar seu WhatsApp cadastrado no perfil privado enquanto a consulta estiver paga e confirmada, sem pendências e antes do fim previsto. A chamada é iniciada manualmente no WhatsApp; não há sala integrada nem confirmação automática de presença.</p>)}
           {audience === 'professional' && row.status === 'confirmed' && <fieldset disabled={busy || now < Date.parse(row.ends_at)} className="space-y-2">
             <legend className="text-sm font-medium">Registrar desfecho após o horário final</legend>
             <div className="flex flex-wrap gap-2">{[['completed', 'Atendimento realizado'], ['patient_absent', 'Paciente ausente'], ['professional_absent', 'Profissional ausente']].map(([outcome, label]) => <Button key={outcome} variant="outline" onClick={() => { setEditing(null); setConfirm({ row, outcome }) }}>{label}</Button>)}</div>
@@ -141,6 +143,104 @@ export function ConsultationsWorkspace({ audience, selection }: {
       })}</ul>
       <nav className="flex flex-wrap items-center gap-3" aria-label="Páginas de consultas"><Button variant="outline" disabled={busy || page === 1} onClick={() => refresh(page - 1)}>Anterior</Button><span>Página {page}</span><Button variant="outline" disabled={busy || !records.next} onClick={() => refresh(page + 1)}>Próxima</Button></nav>
     </>}
+  </section>
+}
+
+function PayPalCheckout({ row, expired, disabled, onVerified }: {
+  row: Consultation; expired: boolean; disabled: boolean; onVerified: () => void
+}) {
+  const [approval, setApproval] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const operation = useRef<AbortController | null>(null)
+  const feedback = useRef<HTMLDivElement>(null)
+  useEffect(() => () => operation.current?.abort(), [])
+
+  async function act(action: 'checkout' | 'verify-payment') {
+    if (operation.current) return
+    const controller = new AbortController()
+    operation.current = controller
+    setBusy(true); setError(''); setApproval('')
+    try {
+      const response = await requestSession(`/api/v1/me/consultations/${row.id}/${action}/`, 'POST', {}, controller.signal)
+      if (response.status === 503) throw new Error('PayPal Sandbox não configurado ou temporariamente indisponível. Nenhum pagamento foi presumido; tente verificar antes de repetir.')
+      if (!response.ok) throw new Error(await responseError(response))
+      if (action === 'verify-payment') {
+        if (!controller.signal.aborted) onVerified()
+      } else {
+        const data: unknown = await response.json()
+        if (!data || typeof data !== 'object' || !('approval_url' in data)
+          || typeof data.approval_url !== 'string') throw new Error('Checkout indisponível.')
+        const url = new URL(data.approval_url)
+        if (url.origin !== 'https://www.sandbox.paypal.com' || url.pathname !== '/checkoutnow'
+          || url.username || url.password) throw new Error('Destino de checkout não permitido.')
+        if (!controller.signal.aborted) setApproval(url.href)
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error && !(cause instanceof TypeError)
+        ? cause.message : 'Falha de conexão. Verifique o pagamento antes de repetir.')
+    } finally {
+      operation.current = null
+      if (!controller.signal.aborted) {
+        setBusy(false)
+        requestAnimationFrame(() => feedback.current?.focus())
+      }
+    }
+  }
+
+  return <section className="space-y-3 rounded-lg border border-border p-4" aria-label="Pagamento PayPal Sandbox" aria-busy={busy}>
+    <p className="text-sm">Teste sem dinheiro real. Depois de aprovar no PayPal Sandbox, volte e clique em Verificar pagamento. O retorno sozinho não confirma a consulta. Se desistir no PayPal, a reserva permanece até cancelar aqui ou expirar.</p>
+    <div className="flex flex-wrap gap-2">
+      {row.status === 'reserved' && !expired && <Button disabled={disabled || busy} onClick={() => void act('checkout')}>Preparar pagamento de teste</Button>}
+      <Button variant="outline" disabled={disabled || busy} onClick={() => void act('verify-payment')}>Verificar pagamento</Button>
+    </div>
+    <div ref={feedback} tabIndex={-1}>
+      {error && <p role="alert">{error}</p>}
+      {approval && !expired && <a href={approval} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="inline-flex min-h-11 items-center font-semibold underline">Abrir PayPal Sandbox (nova aba, somente teste)</a>}
+    </div>
+  </section>
+}
+
+function ConsultationContact({ id, disabled }: { id: number; disabled: boolean }) {
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const operation = useRef<AbortController | null>(null)
+  const result = useRef<HTMLDivElement>(null)
+  useEffect(() => () => operation.current?.abort(), [])
+
+  async function reveal() {
+    if (operation.current) return
+    const controller = new AbortController()
+    operation.current = controller
+    setBusy(true); setError(''); setPhone('')
+    try {
+      const response = await requestSession(`/api/v1/me/consultations/${id}/contact/`, 'POST', {}, controller.signal)
+      if (response.status === 503) throw new Error('Contato indisponível. A profissional precisa cadastrar o WhatsApp e o ambiente deve permitir agendamentos.')
+      if (!response.ok) throw new Error(await responseError(response))
+      const data: unknown = await response.json()
+      if (!data || typeof data !== 'object' || !('phone' in data) || typeof data.phone !== 'string'
+        || !/^\+[1-9][0-9]{7,14}$/.test(data.phone)) throw new Error('Contato indisponível. Recarregue a consulta.')
+      if (!controller.signal.aborted) setPhone(data.phone)
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error && !(cause instanceof TypeError)
+        ? cause.message : 'Não foi possível consultar o contato. Tente novamente.')
+    } finally {
+      operation.current = null
+      if (!controller.signal.aborted) {
+        setBusy(false)
+        requestAnimationFrame(() => result.current?.focus())
+      }
+    }
+  }
+
+  return <section className="space-y-2 rounded-lg bg-secondary p-4" aria-label="Contato externo para atendimento">
+    <p className="text-sm">Ao abrir o WhatsApp, você sairá da plataforma e poderá compartilhar seu número com a profissional. Inicie a chamada de vídeo manualmente no horário combinado. Não envie documentos ou informações clínicas pela conversa. Abrir o contato não comprova presença nem conclui a consulta.</p>
+    <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void reveal()}>{busy ? 'Consultando contato…' : 'Consultar WhatsApp da profissional'}</Button>
+    <div ref={result} tabIndex={-1}>
+      {error && <p role="alert">{error}</p>}
+      {phone && !disabled && <a href={`https://wa.me/${phone.slice(1)}`} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="inline-flex min-h-11 items-center break-all font-semibold underline">Abrir conversa no WhatsApp (nova aba)</a>}
+    </div>
   </section>
 }
 

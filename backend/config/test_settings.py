@@ -3,6 +3,8 @@
 import os
 
 os.environ["DJANGO_DEBUG"] = "true"
+os.environ["NETNEURO_HOMOLOGATION"] = "false"
+os.environ["SANDBOX_TEST_USER_IDS"] = ""
 os.environ["DJANGO_SECRET_KEY"] = "dev-only-isolated-test-secret"
 os.environ["DATABASE_URL"] = "postgres://unused:unused@localhost/unused"
 
@@ -11,3 +13,9 @@ from .settings import *  # noqa: E402,F403
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 CELERY_TASK_ALWAYS_EAGER = True
+# Nunca usar credenciais do .env em testes. Cada teste de PSP injeta valores sintéticos.
+PAYPAL_SANDBOX_CLIENT_ID = ""
+PAYPAL_SANDBOX_CLIENT_SECRET = ""
+PAYPAL_SANDBOX_MERCHANT_ID = ""
+PAYPAL_SANDBOX_RETURN_ORIGIN = ""
+PAYPAL_SANDBOX_WEBHOOK_ID = ""

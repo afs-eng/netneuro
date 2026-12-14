@@ -57,7 +57,7 @@ export function ProfessionalProfileEditor({ profile, onSaved, onCancel }: {
       <ReloadButton />
     </div>}
     <fieldset disabled={busy} className="space-y-4" aria-describedby={`profile-review-warning${error ? ' profile-save-error' : ''}`}>
-      <legend className="sr-only">Dados públicos do perfil</legend>
+      <legend className="sr-only">Dados do perfil e contato privado</legend>
       <label htmlFor="profile-display-name" className="block text-sm font-medium">Nome público
         <input ref={firstInput} id="profile-display-name" name="display_name" defaultValue={profile.display_name} maxLength={150} required className={inputClass} />
       </label>
@@ -71,8 +71,12 @@ export function ProfessionalProfileEditor({ profile, onSaved, onCancel }: {
         <textarea id="profile-bio" name="bio" defaultValue={profile.bio} maxLength={2000} rows={6} className={`${inputClass} resize-y`} aria-describedby="profile-bio-help" />
       </label>
       <p id="profile-bio-help" className="text-sm !text-foreground">Até 2.000 caracteres. Descreva sua atuação profissional; não inclua dados de pacientes, prontuários ou informações clínicas de terceiros.</p>
+      <label htmlFor="profile-whatsapp" className="block text-sm font-medium">WhatsApp para atendimentos (privado)
+        <input id="profile-whatsapp" name="whatsapp_phone" type="tel" autoComplete="tel" defaultValue={profile.whatsapp_phone ?? ''} maxLength={16} pattern="\+[1-9][0-9]{7,14}" placeholder="+55DDDNUMERO" className={inputClass} aria-describedby="profile-whatsapp-help" />
+      </label>
+      <p id="profile-whatsapp-help" className="text-sm !text-foreground">Informe +, código do país, DDD e número, sem espaços. Não aparece no catálogo. Ao salvar, você autoriza disponibilizar esse número aos pacientes participantes de consultas pagas e confirmadas. A conversa e a chamada são externas, iniciadas manualmente; os participantes podem ver seus números no WhatsApp. Não inclua contato na apresentação pública. Alterar somente este campo não retira seu perfil do catálogo. Deixe vazio para remover.</p>
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" className="min-h-11" disabled={busy || conflict}>{busy ? 'Salvando…' : 'Salvar perfil para análise'}</Button>
+        <Button type="submit" className="min-h-11" disabled={busy || conflict}>{busy ? 'Salvando…' : 'Salvar alterações'}</Button>
         <Button type="button" variant="outline" className="min-h-11" onClick={onCancel} disabled={busy}>Cancelar edição</Button>
       </div>
     </fieldset>

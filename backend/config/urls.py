@@ -23,6 +23,7 @@ from apps.patients.care_views import (
     ProfessionalRelationshipActionView,
     ProfessionalRelationshipView,
 )
+from apps.patients.paypal_views import PayPalSandboxWebhookView
 from apps.patients.record_views import (
     DraftDetailView,
     DraftListCreateView,
@@ -44,6 +45,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/ready/", ReadinessView.as_view(), name="readiness"),
+    path("api/v1/payments/paypal/sandbox/webhook/", PayPalSandboxWebhookView.as_view(),
+         name="paypal-sandbox-webhook"),
     path("api/v1/me/", CurrentUserView.as_view(), name="current-user"),
     path("api/v1/me/consultations/", ConsultationListView.as_view(), name="consultation-list"),
     path("api/v1/me/consultations/<int:pk>/", ConsultationDetailView.as_view(),
@@ -56,8 +59,13 @@ urlpatterns = [
          ConsultationActionView.as_view(action="outcome"), name="consultation-outcome"),
     path("api/v1/me/consultations/<int:pk>/checkout/",
          ConsultationActionView.as_view(action="checkout"), name="consultation-checkout"),
+    path("api/v1/me/consultations/<int:pk>/verify-payment/",
+         ConsultationActionView.as_view(action="verify-payment"),
+         name="consultation-verify-payment"),
     path("api/v1/me/consultations/<int:pk>/room/",
          ConsultationActionView.as_view(action="room"), name="consultation-room"),
+    path("api/v1/me/consultations/<int:pk>/contact/",
+         ConsultationActionView.as_view(action="contact"), name="consultation-contact"),
     path("api/v1/me/patient/", AdultProfileView.as_view(), name="patient-self"),
     path("api/v1/me/care-relationships/", PatientRelationshipView.as_view(), name="patient-care"),
     path("api/v1/me/care-relationships/<int:pk>/request-closure/",

@@ -257,7 +257,7 @@ class ConsultationEvent(models.Model):
 
 
 class PaymentReceipt(models.Model):
-    """Entrada normalizada por futuro adaptador confiável, nunca pelo navegador."""
+    """Entrada normalizada por adaptador confiável, nunca pelo navegador."""
 
     consultation = models.ForeignKey(
         Consultation, on_delete=models.PROTECT, related_name="receipts",
@@ -273,4 +273,13 @@ class PaymentReceipt(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=("provider", "payment_id"),
-                                                name="unique_provider_receipt")]
+                                                 name="unique_provider_receipt")]
+
+
+class PayPalSandboxOrder(models.Model):
+    """Somente identificadores de sandbox; nunca payload, credencial ou dados do pagador."""
+
+    consultation = models.OneToOneField(Consultation, on_delete=models.PROTECT)
+    order_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    capture_key = models.UUIDField(default=uuid.uuid4, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)

@@ -99,7 +99,8 @@ class OwnProfessionalView(APIView):
         if changed_fields:
             for field in changed_fields:
                 setattr(profile, field, data[field])
-            profile.review_status = Professional.ReviewStatus.PENDING
+            if any(field != "whatsapp_phone" for field in changed_fields):
+                profile.review_status = Professional.ReviewStatus.PENDING
             profile.revision += 1
             profile.save(update_fields=[*changed_fields, "review_status", "revision"])
         return Response(OwnProfessionalSerializer(profile).data)

@@ -9,7 +9,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from . import bookings
+from . import bookings, paypal
 from .care_views import Conflict
 from .models import Consultation, ConsultationEvent
 from .serializers import StrictInputSerializer
@@ -52,6 +52,11 @@ class ConsultationOutput(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="relationship.patient.full_name")
     status = serializers.SerializerMethodField()
     events = EventOutput(many=True, read_only=True)
+    paypal_checkout_started = serializers.SerializerMethodField()
+
+    def get_paypal_checkout_started(self, obj):
+        order = getattr(obj, "paypalsandboxorder", None)
+        return bool(order and order.order_id)
 
     def get_status(self, obj):
         if obj.status == "reserved" and obj.expires_at <= timezone.now():
@@ -63,7 +68,7 @@ class ConsultationOutput(serializers.ModelSerializer):
         fields = ("id", "professional_name", "professional_id", "patient_name", "starts_at",
                   "ends_at", "expires_at", "status", "payment_status", "amount_cents",
                   "professional_cents", "currency", "policy_version", "policy_accepted_at",
-                  "revision", "needs_review", "events")
+                  "revision", "needs_review", "events", "paypal_checkout_started")
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -74,16 +79,17 @@ class ConsultationListView(generics.ListAPIView):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         if not settings.BOOKINGS_ENABLED:
-            raise IntegrationPending("Agendamento em desenvolvimento; somente para testes locais.")
+            raise IntegrationPending("Agendamento de teste não habilitado neste ambiente.")
         if request.user.role not in ("patient", "professional") or not request.user.is_active:
             raise PermissionDenied("Este fluxo é exclusivo para paciente adulto e profissional.")
+        bookings.require_test_account(request.user)
 
     def get_queryset(self):
         user = self.request.user
         scope = (Q(relationship__patient__account=user) if user.role == "patient"
                  else Q(relationship__professional__user=user))
         return Consultation.objects.filter(scope).select_related(
-            "relationship__patient", "relationship__professional",
+            "relationship__patient", "relationship__professional", "paypalsandboxorder",
         ).prefetch_related("events")
 
     def post(self, request):
@@ -112,17 +118,32 @@ class ConsultationActionView(ConsultationListView):
         row = get_object_or_404(self.get_queryset(), pk=pk)
         professional = request.user.role == "professional"
         if (self.action == "outcome" and not professional
-                or self.action in ("reschedule", "checkout") and professional):
+                or self.action in ("reschedule", "checkout", "verify-payment") and professional):
             raise PermissionDenied("Esta operação não está disponível para seu perfil.")
         input_type = {"reschedule": RescheduleInput, "outcome": OutcomeInput,
-                      "checkout": StrictInputSerializer, "room": StrictInputSerializer}
+                      "checkout": StrictInputSerializer, "room": StrictInputSerializer,
+                      "contact": StrictInputSerializer, "verify-payment": StrictInputSerializer}
         serializer = input_type.get(self.action, ChangeInput)(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        if self.action == "verify-payment":
+            return Response(ConsultationOutput(paypal.verify_payment(row)).data)
+        if self.action == "contact":
+            if (row.status != "confirmed" or row.payment_status != "paid"
+                    or row.needs_review or timezone.now() >= row.ends_at):
+                raise Conflict("Contato disponível apenas para consulta paga, confirmada, "
+                               "sem pendências e ainda não encerrada.")
+            link = row.relationship
+            bookings.require_eligible(link.patient, link.professional, link)
+            phone = link.professional.whatsapp_phone
+            if not phone:
+                raise IntegrationPending("A profissional ainda não cadastrou o WhatsApp "
+                                         "para atendimento.")
+            return Response({"channel": "whatsapp", "phone": phone})
         if self.action == "checkout":
             if row.status != "reserved" or row.expires_at <= timezone.now():
                 raise Conflict("A reserva expirou ou não está aguardando pagamento.")
-            raise IntegrationPending("Pagamento não configurado. Nenhuma cobrança gerada.")
+            return Response(paypal.checkout(row))
         if self.action == "room":
             if row.status != "confirmed" or row.payment_status != "paid":
                 raise Conflict("Somente uma consulta confirmada pode ter sala de atendimento.")

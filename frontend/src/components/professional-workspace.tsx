@@ -42,7 +42,9 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
   function finishEditing(updated?: OwnProfile) {
     if (updated) {
       setMessage(updated.revision === profile?.revision ? 'Nenhuma alteração foi feita no perfil.'
-        : 'Perfil salvo. As alterações aguardam análise administrativa antes de aparecer no catálogo.')
+        : updated.review_status === 'pending'
+          ? 'Perfil salvo. Os dados públicos aguardam análise administrativa antes de aparecer no catálogo.'
+          : 'Contato privado atualizado. A situação do perfil foi preservada.')
       setProfile(updated)
     }
     setEditing(false)
@@ -118,6 +120,7 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
         <div><dt>Especialidade</dt><dd className="mt-1 break-words font-semibold">{profile.specialty}</dd></div>
         <div><dt>Abordagem</dt><dd className="mt-1 break-words font-semibold">{profile.approach}</dd></div>
         <div className="sm:col-span-2"><dt>Apresentação</dt><dd className="mt-1 whitespace-pre-wrap break-words">{profile.bio || 'Ainda não informada.'}</dd></div>
+        <div className="sm:col-span-2"><dt>WhatsApp para atendimentos (privado)</dt><dd className="mt-1 break-words">{profile.whatsapp_phone || 'Não cadastrado. Edite o perfil para informar.'}</dd></div>
       </dl>
       {profile.review_status === 'suspended' ? <p className="mt-5 text-sm !text-foreground">A edição está bloqueada enquanto o perfil estiver suspenso. Solicite revisão à administração.</p>
         : editing ? <ProfessionalProfileEditor profile={profile} onSaved={finishEditing} onCancel={() => finishEditing()} />
@@ -129,8 +132,8 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
       <h3 id="work-title" className="!text-lg">Seu espaço de trabalho</h3>
       <p className="text-sm !text-foreground">Esta área está sendo construída. Nenhum atendimento real pode ser realizado por aqui ainda.</p>
       <ul className="space-y-3 text-sm">
-        <li><strong>Reservas de consulta</strong> — disponíveis para teste local em Minhas consultas; confirmação financeira depende do provedor ainda não integrado.</li>
-        <li><strong>Sala de atendimento</strong> — videochamada ainda não integrada.</li>
+        <li><strong>Reservas de consulta</strong> — em Minhas consultas, para contas de teste autorizadas e PayPal Sandbox configurado; sem recebimentos reais.</li>
+        <li><strong>Contato para atendimento</strong> — WhatsApp privado da profissional em consultas de teste confirmadas; chamada manual fora da plataforma, sem sala integrada.</li>
         <li><strong>Prontuário</strong> — rascunhos, finalização interna e adendos para vínculos adultos autorizados, somente em desenvolvimento; documentos ainda pendentes. O vínculo não libera registros de outras profissionais.</li>
         <li><strong>Notas fiscais e repasses</strong> — integração financeira pendente.</li>
       </ul>

@@ -15,7 +15,7 @@ class OwnProfessionalSerializer(serializers.ModelSerializer):
     class Meta:
         model = Professional
         fields = ("id", "display_name", "crp", "specialty", "approach", "bio",
-                  "review_status", "crp_verified_at", "revision")
+                  "review_status", "crp_verified_at", "revision", "whatsapp_phone")
         read_only_fields = fields
 
 
@@ -25,6 +25,10 @@ class ProfessionalUpdateSerializer(serializers.Serializer):
     specialty = serializers.CharField(max_length=120, required=False)
     approach = serializers.CharField(max_length=150, required=False)
     bio = serializers.CharField(max_length=2000, allow_blank=True, required=False)
+    whatsapp_phone = serializers.CharField(
+        max_length=16, allow_blank=True, required=False,
+        validators=Professional._meta.get_field("whatsapp_phone").validators,
+    )
 
     def to_internal_value(self, data):
         # Em PATCH, campo enviado vazio deve ser validado, não tratado como ausente.

@@ -3,6 +3,7 @@ export type Consultation = {
   id: number; professional_id: number; professional_name: string; patient_name: string
   starts_at: string; ends_at: string; expires_at: string; revision: number
   amount_cents: number; professional_cents: number; currency: string; needs_review: boolean
+  paypal_checkout_started?: boolean
   status: 'reserved' | 'expired' | 'confirmed' | 'cancelled' | 'completed' | 'patient_absent' | 'professional_absent'
   payment_status: 'not_configured' | 'paid' | 'review' | 'refund_requested'
   events: { kind: string; starts_at: string; ends_at: string; revision: number; created_at: string }[]
@@ -14,7 +15,7 @@ export const consultationStatuses: Record<Consultation['status'], string> = {
   patient_absent: 'Ausência do paciente', professional_absent: 'Ausência da profissional',
 }
 export const paymentStatuses: Record<Consultation['payment_status'], string> = {
-  not_configured: 'Pagamento não iniciado — integração pendente', paid: 'Pagamento recebido',
+  not_configured: 'Aguardando pagamento de teste', paid: 'Pagamento recebido',
   review: 'Pagamento em conciliação', refund_requested: 'Reembolso solicitado — ainda não devolvido',
 }
 export const consultationEvents: Record<string, string> = {

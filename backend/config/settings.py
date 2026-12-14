@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import environ
 from django.core.exceptions import ImproperlyConfigured
@@ -11,8 +12,24 @@ DEBUG = env("DJANGO_DEBUG")
 # Incremento de rascunhos com dados sintéticos. Sem opção de ativação por env em produção.
 # Remover este bloqueio exige conclusão dos requisitos clínicos e operacionais aprovados.
 CLINICAL_DRAFTS_ENABLED = DEBUG
-# Reservas ainda sem PSP/vídeo contratados; não habilitar cobrança em homologação pública.
-BOOKINGS_ENABLED = DEBUG
+# Homologação opt-in, exclusivamente sandbox e restrita a contas fictícias autorizadas.
+NETNEURO_HOMOLOGATION = env.bool("NETNEURO_HOMOLOGATION", default=False)
+try:
+    SANDBOX_TEST_USER_IDS = frozenset(int(value) for value in env.list(
+        "SANDBOX_TEST_USER_IDS", default=[],
+    ))
+    if any(value <= 0 for value in SANDBOX_TEST_USER_IDS):
+        raise ValueError
+except ValueError:
+    raise ImproperlyConfigured("SANDBOX_TEST_USER_IDS deve conter IDs positivos.") from None
+BOOKINGS_ENABLED = DEBUG or NETNEURO_HOMOLOGATION
+# Credenciais REST de teste do adaptador PayPal. Nunca selecionar Live.
+# Ausência não impede iniciar a API; presença não habilita reservas ou produção.
+PAYPAL_SANDBOX_CLIENT_ID = env("PAYPAL_SANDBOX_CLIENT_ID", default="").strip()
+PAYPAL_SANDBOX_CLIENT_SECRET = env("PAYPAL_SANDBOX_CLIENT_SECRET", default="").strip()
+PAYPAL_SANDBOX_MERCHANT_ID = env("PAYPAL_SANDBOX_MERCHANT_ID", default="").strip()
+PAYPAL_SANDBOX_RETURN_ORIGIN = env("PAYPAL_SANDBOX_RETURN_ORIGIN", default="").strip()
+PAYPAL_SANDBOX_WEBHOOK_ID = env("PAYPAL_SANDBOX_WEBHOOK_ID", default="").strip()
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 if not DEBUG and (SECRET_KEY.startswith("dev-only") or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured("Configure uma DJANGO_SECRET_KEY forte para produção.")
@@ -127,3 +144,35 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
+
+if NETNEURO_HOMOLOGATION:
+    # Fail closed: não relaxar DEBUG, sessão, HTTPS, CSRF ou o bloqueio clínico.
+    if DEBUG:
+        raise ImproperlyConfigured("Homologação hospedada exige DJANGO_DEBUG=false.")
+    required = {
+        "PAYPAL_SANDBOX_CLIENT_ID": PAYPAL_SANDBOX_CLIENT_ID,
+        "PAYPAL_SANDBOX_CLIENT_SECRET": PAYPAL_SANDBOX_CLIENT_SECRET,
+        "PAYPAL_SANDBOX_MERCHANT_ID": PAYPAL_SANDBOX_MERCHANT_ID,
+        "PAYPAL_SANDBOX_WEBHOOK_ID": PAYPAL_SANDBOX_WEBHOOK_ID,
+        "SANDBOX_TEST_USER_IDS": SANDBOX_TEST_USER_IDS,
+    }
+    missing = [name for name, value in required.items() if not value]
+    if missing:
+        raise ImproperlyConfigured("Homologação incompleta: " + ", ".join(missing))
+    try:
+        origin = urlsplit(PAYPAL_SANDBOX_RETURN_ORIGIN)
+        valid_origin = (
+            origin.scheme == "https" and origin.hostname
+            and origin.hostname not in ("localhost", "127.0.0.1", "::1")
+            and not origin.username and not origin.password and origin.path == ""
+            and not origin.query and not origin.fragment and "*" not in origin.netloc
+            and PAYPAL_SANDBOX_RETURN_ORIGIN in CSRF_TRUSTED_ORIGINS
+        )
+        _ = origin.port
+    except ValueError:
+        valid_origin = False
+    if not valid_origin or SECURE_PROXY_SSL_HEADER is None:
+        raise ImproperlyConfigured(
+            "Homologação exige PAYPAL_SANDBOX_RETURN_ORIGIN HTTPS exata no CSRF "
+            "e confiança explícita no proxy HTTPS."
+        )

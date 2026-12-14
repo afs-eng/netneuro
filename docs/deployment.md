@@ -112,7 +112,128 @@ Os formulários passam a cadastrar nome, sobrenome, e-mail e senha, sem pedir us
 
 Antes de publicar o frontend, concluir e verificar a atualização do backend: `accounts/0003` bloqueia a migração se encontrar duplicidades, sem imprimir endereços nem escolher uma conta; `accounts/0004` instala a restrição. Se o build bloquear, interromper a publicação e revisar as contas por procedimento autorizado, sem apagar registros, inventar e-mails ou expor dados nos logs. Não houve inspeção ou migração do banco hospedado pelo agente. A API mantém temporariamente cadastro/login por username para clientes antigos durante a transição; não enviar email e username juntos no login. Esta mudança não verifica a posse do e-mail nem implementa recuperação de senha.
 
-## 4. Smoke test após deploy autorizado
+## 4. Ativar homologação PayPal nos serviços existentes
+
+Preparado no código, **ainda não ativado remotamente**. Não criar outro Blueprint,
+banco ou serviço. Preservar `bd-netneuro`, as contas existentes e a conexão atual.
+
+### Ordem obrigatória
+
+1. Antes do push na `main` (que dispara migrações no build), confirmar backup
+   protegido do banco atual e restauração testada em ambiente separado. Destino,
+   retenção e rotina automática ainda precisam de decisão do operador. Não usar
+   dump no Git, chat ou artefatos públicos. Não destruir o original ao testar restore.
+2. Revisar migrações pendentes e publicar inicialmente com
+   `NETNEURO_HOMOLOGATION=false` e `DJANGO_DEBUG=false` no serviço existente.
+   Conferir SHA em ambos os deploys e readiness `{"status":"ok"}`. Não declarar
+   sucesso só porque o build começou.
+3. No app PayPal **Sandbox**, cadastrar webhook para
+   `https://netneuro-api-homolog.onrender.com/api/v1/payments/paypal/sandbox/webhook/`,
+   após confirmar que essa continua sendo a API do projeto. Selecionar
+   `CHECKOUT.ORDER.APPROVED` e `PAYMENT.CAPTURE.COMPLETED`. Copiar o webhook ID
+   pessoalmente para o Render; não enviar segredos/capturas ao agente.
+4. No serviço **netneuro-api-homolog → Environment**, configurar Client ID, Secret,
+   Merchant ID e webhook ID de Sandbox. Definir
+   `PAYPAL_SANDBOX_RETURN_ORIGIN=https://netneuro-six.vercel.app` e conferir essa
+   origem exata em `DJANGO_CSRF_TRUSTED_ORIGINS`. Confirmar o domínio atual antes
+   de salvar. Não configurar credenciais PayPal na Vercel.
+5. Identificar no Admin os IDs dos **usuários** fictícios paciente e profissional
+   (não IDs de perfil, paciente ou consulta). Em `SANDBOX_TEST_USER_IDS`, colocar
+   os dois IDs separados por vírgula. Não usar contas com informações reais nem
+   transformar contas comuns em staff como atalho. Novos cadastros não são
+   autorizados automaticamente a reservar/pagar.
+6. Só com esses requisitos completos, definir `NETNEURO_HOMOLOGATION=true`,
+   mantendo `DJANGO_DEBUG=false` e `DJANGO_TRUST_PROXY_SSL_HEADER=true`.
+   Salvar/reimplantar a API e conferir readiness. Configuração incompleta ou
+   insegura impede inicialização, sem imprimir os valores das credenciais.
+7. Executar pelo domínio da Vercel: login, vínculo ativo aceito, reserva, preparar
+   checkout, aprovação com Personal de Sandbox, retorno e Verificar pagamento.
+   Conferir uma única consulta/recebimento e contato após confirmação. Testar
+   abandono, repetição, expiração, webhook e uma conta fora da allowlist.
+   Não registrar senhas, cookies, HAR ou payloads PayPal no relatório de QA.
+
+O modo habilita somente as reservas para testers: prontuário remoto continua
+respondendo 404, sem opção de liberação por variável. APIs de consulta exigem
+participante autorizado; criação/captura exige também profissional na allowlist.
+O adaptador tem host Sandbox fixo e não possui seleção Live. Cancelamentos não
+executam estorno. A migração futura para plano pago é uma decisão de infraestrutura,
+não autoriza dinheiro real, dados clínicos nem troca de provedor.
+
+**Desativação:** definir `NETNEURO_HOMOLOGATION=false` e reimplantar; não apagar
+consultas, recibos, usuários ou migrações. Isso bloqueia também webhook e
+conciliação: revisar pedidos em trânsito antes de desativar e preservá-los para
+conciliação posterior. Não restaurar dump sobre banco em uso como rollback de código.
+
+## 5. Smoke test após deploy autorizado
+
+### PayPal Sandbox — configuração e teste externo pendente
+
+Adaptador de checkout, captura, verificação, webhook e comando de conciliação
+implementado. Comunicação com PayPal ainda não foi testada externamente; testes
+automatizados usam respostas fictícias. Configurar credenciais **não** remove
+`BOOKINGS_ENABLED = DEBUG`, não habilita dinheiro real e não publica nada.
+
+No app **NetNeuro**, em Apps & Credentials → **Sandbox**, obter Client ID e Secret
+REST, sem usar NVP/SOAP, senha da conta Personal/Business ou credenciais Live.
+
+- Local: editar pessoalmente o `backend/.env` ignorado pelo Git, adicionando
+  `PAYPAL_SANDBOX_CLIENT_ID` e `PAYPAL_SANDBOX_CLIENT_SECRET` com os valores correspondentes.
+  Não substituir o arquivo inteiro nem alterar as outras configurações. Reiniciar a API.
+- Render: quando for preparar a integração hospedada, no serviço **da API existente**,
+  em Environment, adicionar os mesmos dois nomes com os respectivos valores de teste.
+  Não adicionar à Vercel ou a variáveis `NEXT_PUBLIC_`; não criar outro serviço/banco.
+  Salvar variáveis pode iniciar um deploy: fazer isso somente quando desejar publicá-lo.
+- Não enviar valores/capturas com segredos ao agente, versionar o `.env` ou usar
+  comandos que imprimam seu conteúdo. O agente não lê nem preenche credenciais reais.
+- A conta Personal será usada pelo operador no checkout externo de teste, depois da
+  configuração; sua senha não deve ser configurada no backend.
+
+Completar pessoalmente no `backend/.env`, sem mostrar valores ao agente:
+
+| Nome | Conteúdo |
+| --- | --- |
+| `PAYPAL_SANDBOX_CLIENT_ID` | Client ID REST do app Sandbox NetNeuro |
+| `PAYPAL_SANDBOX_CLIENT_SECRET` | Secret REST do mesmo app |
+| `PAYPAL_SANDBOX_MERCHANT_ID` | Identificador da conta Business recebedora de Sandbox, não e-mail, Client ID ou conta Personal |
+| `PAYPAL_SANDBOX_RETURN_ORIGIN` | Origem exata do frontend local, por exemplo `http://localhost:3000` (ajustar à porta real) |
+| `PAYPAL_SANDBOX_WEBHOOK_ID` | ID do webhook registrado no mesmo app Sandbox; pode ficar vazio no teste local de retorno/verificação manual |
+
+Não é necessário webhook para testar manualmente criação → aprovação → verificação.
+Para testar entrega de webhook será necessária URL HTTPS alcançável pelo PayPal;
+localhost não é acessível ao provedor. Não foi criado túnel nem ativado modo
+hospedado: eventual exposição temporária exige autorização e ambiente revisado,
+exclusivamente sintético. Quando houver URL aprovada, registrar no app Sandbox o
+caminho `/api/v1/payments/paypal/sandbox/webhook/`, assinar
+`CHECKOUT.ORDER.APPROVED` e `PAYMENT.CAPTURE.COMPLETED`, e configurar o webhook ID.
+Não usar evento do simulador como prova de pagamento autêntico.
+
+Roteiro local do operador, depois de proteger o banco de desenvolvimento e revisar
+as migrações pendentes, inclusive `patients/0007` (somente identificadores PayPal):
+
+1. Aplicar migrações e iniciar API/frontend pelo README, apontando exclusivamente
+   para banco local sintético. Reiniciar a API depois de configurar as variáveis.
+2. Usar paciente adulto fictício, profissional aprovada com agenda/preferências,
+   WhatsApp cadastrado e vínculo ativo aceito. Reservar horário futuro.
+3. Em Minhas consultas, Preparar pagamento de teste → Abrir PayPal Sandbox.
+4. Entrar no checkout com a conta Personal **de sandbox**, aprovar o teste e retornar.
+5. Clicar Verificar pagamento. O backend consulta/captura/verifica; não confiar em
+   query string, tela de sucesso ou comprovante. Consulta só fica confirmada após
+   recebimento válido. Conferir a mesma consulta na área profissional e o contato.
+6. Repetir verificação, recarregar, testar abandono/expiração e cancelamento sem
+   duplicar cobrança/consulta. Após expiração, não inicia captura; recebimento já
+   ocorrido pode exigir análise. Reembolso permanece apenas solicitação, não estorno.
+7. Se necessário, conciliar pedidos já capturados, sem criar nova cobrança:
+   `uv run python manage.py reconcile_paypal_sandbox --limit 100 --after-id 0`
+   dentro de `backend/`, somente no ambiente local revisado. O comando imprime
+   contagens e cursor, falha se houver pendências e não foi agendado automaticamente.
+
+Credenciais inválidas/ausentes, restrições da conta, falha do PSP ou payload
+incompatível não devem confirmar reserva. Não compartilhar resposta bruta do PayPal,
+HAR, cookies, tokens, senha ou `.env` ao relatar falha. Informar apenas etapa e erro
+sanitizado. Teste externo/registro de webhook/restauração de backup ainda pendentes;
+não habilitar produção ou DEBUG na hospedagem como atalho.
+
+### Verificação manual
 
 Usar exclusivamente contas e perfis sintéticos. A publicação **não foi feita pelo agente**. Playwright deste projeto fica limitado a serviços locais; as verificações remotas abaixo são manuais pelo operador, sem compartilhar cookies ou credenciais:
 

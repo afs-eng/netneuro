@@ -6,6 +6,7 @@ O lock da profissional é compartilhado com a edição da disponibilidade.
 
 from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -49,7 +50,16 @@ def lock_context(patient_id, professional_id):
     return patient, profile, link
 
 
+def require_test_account(user):
+    if settings.NETNEURO_HOMOLOGATION and (
+        user is None or user.pk not in settings.SANDBOX_TEST_USER_IDS
+    ):
+        raise PermissionDenied("Homologação restrita a contas de teste autorizadas.")
+
+
 def require_eligible(patient, profile, link):
+    require_test_account(patient.account)
+    require_test_account(profile.user)
     if not eligible(profile):
         raise NotFound("Profissional não disponível para agendamento.")
     if (patient.account_id is None or not patient.account.is_active
@@ -169,9 +179,9 @@ def record_outcome(consultation, user, revision, outcome):
 @transaction.atomic
 def apply_verified_payment(*, checkout_reference, provider, payment_id, amount_cents,
                            currency, paid_at):
-    """Porta interna para FUTURO adaptador que valide assinatura, conta recebedora e
-    consulte o PSP. Não é webhook, não deve ser exposta por endpoint/ação de admin.
-    Testes exercitam esta porta com recibos sintéticos; não provam integração Pix.
+    """Porta interna para adaptador que valide assinatura, conta recebedora e consulte
+    o PSP. Não expor como endpoint/ação de admin para aprovar dados do navegador.
+    Testes exercitam esta porta com recibos sintéticos; não provam integração externa.
     """
     consultation = get_object_or_404(Consultation, checkout_reference=checkout_reference)
     row, patient, profile, link = lock_consultation(consultation)

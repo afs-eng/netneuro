@@ -132,7 +132,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
             {patientSection === 'overview' && <>
             <p className="!text-foreground">Sua conta está ativa. Explore o catálogo para conhecer as profissionais.</p>
             <Link href="/psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Encontrar minha psicóloga</Link>
-            <p className="text-sm !text-foreground">Reservas de teste estão em Minhas consultas, somente no desenvolvimento local. Pagamento e videochamada ainda não estão integrados.</p>
+            <p className="text-sm !text-foreground">Reservas estão em Minhas consultas, para contas de teste autorizadas. Checkout PayPal Sandbox quando configurado, sem dinheiro real; chamada manual pelo WhatsApp da profissional, fora da plataforma.</p>
             </>}
           </div> : null}
           {matchingAudience && audience === 'patient' && patientSection === 'family' && <FamilyWorkspace key={account.id} account={account} />}

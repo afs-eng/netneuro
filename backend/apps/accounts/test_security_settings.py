@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.test import Client, SimpleTestCase, override_settings
 from django.urls import reverse
@@ -33,6 +34,59 @@ class CsrfSettingsTests(SimpleTestCase):
             "http://localhost:3000", "http://127.0.0.1:3000",
         ])
         self.assertIn("django.middleware.csrf.CsrfViewMiddleware", settings["MIDDLEWARE"])
+
+    def test_paypal_sandbox_credentials_are_optional_and_do_not_enable_bookings(self):
+        for debug in (True, False):
+            defaults = self.load_settings(debug=debug)
+            self.assertEqual(defaults["PAYPAL_SANDBOX_CLIENT_ID"], "")
+            self.assertEqual(defaults["PAYPAL_SANDBOX_CLIENT_SECRET"], "")
+            configured = self.load_settings(debug=debug, extra={
+                "PAYPAL_SANDBOX_CLIENT_ID": " synthetic-client-id ",
+                "PAYPAL_SANDBOX_CLIENT_SECRET": " synthetic-client-secret ",
+            })
+            self.assertEqual(configured["PAYPAL_SANDBOX_CLIENT_ID"], "synthetic-client-id")
+            self.assertEqual(configured["PAYPAL_SANDBOX_CLIENT_SECRET"], "synthetic-client-secret")
+            self.assertEqual(configured["BOOKINGS_ENABLED"], debug)
+            self.assertEqual(configured["CLINICAL_DRAFTS_ENABLED"], debug)
+
+    def sandbox_environment(self):
+        return {
+            "NETNEURO_HOMOLOGATION": "true", "SANDBOX_TEST_USER_IDS": "2,5",
+            "PAYPAL_SANDBOX_CLIENT_ID": "synthetic-id",
+            "PAYPAL_SANDBOX_CLIENT_SECRET": "synthetic-secret",
+            "PAYPAL_SANDBOX_MERCHANT_ID": "SYNTHETICSELLER",
+            "PAYPAL_SANDBOX_RETURN_ORIGIN": "https://synthetic-web.vercel.app",
+            "PAYPAL_SANDBOX_WEBHOOK_ID": "synthetic-webhook",
+            "DJANGO_CSRF_TRUSTED_ORIGINS": "https://synthetic-web.vercel.app",
+            "DJANGO_TRUST_PROXY_SSL_HEADER": "true",
+        }
+
+    def test_explicit_hosted_sandbox_keeps_clinical_and_security_guards(self):
+        configured = self.load_settings(debug=False, extra=self.sandbox_environment())
+        self.assertTrue(configured["BOOKINGS_ENABLED"])
+        self.assertEqual(configured["SANDBOX_TEST_USER_IDS"], frozenset({2, 5}))
+        self.assertFalse(configured["CLINICAL_DRAFTS_ENABLED"])
+        self.assertFalse(configured["DEBUG"])
+        self.assertTrue(configured["SESSION_COOKIE_SECURE"])
+        self.assertTrue(configured["CSRF_COOKIE_SECURE"])
+        self.assertTrue(configured["SECURE_SSL_REDIRECT"])
+
+    def test_incomplete_or_insecure_hosted_sandbox_fails_without_exposing_values(self):
+        for field, value in (
+            ("PAYPAL_SANDBOX_CLIENT_SECRET", ""), ("PAYPAL_SANDBOX_WEBHOOK_ID", ""),
+            ("SANDBOX_TEST_USER_IDS", ""), ("SANDBOX_TEST_USER_IDS", "-1"),
+            ("SANDBOX_TEST_USER_IDS", "email@example.invalid"),
+            ("PAYPAL_SANDBOX_RETURN_ORIGIN", "http://synthetic-web.vercel.app"),
+            ("PAYPAL_SANDBOX_RETURN_ORIGIN", "https://synthetic-web.vercel.app/"),
+            ("PAYPAL_SANDBOX_RETURN_ORIGIN", "https://other-preview.vercel.app"),
+            ("PAYPAL_SANDBOX_RETURN_ORIGIN", "https://synthetic-secret@invalid/"),
+            ("DJANGO_TRUST_PROXY_SSL_HEADER", "false"),
+        ):
+            with self.subTest(field=field), self.assertRaises(ImproperlyConfigured) as caught:
+                self.load_settings(debug=False, extra={**self.sandbox_environment(), field: value})
+            self.assertNotIn("synthetic-secret", str(caught.exception))
+        with self.assertRaises(ImproperlyConfigured):
+            self.load_settings(debug=True, extra=self.sandbox_environment())
 
     def test_production_does_not_trust_development_origins_by_default(self):
         settings = self.load_settings(debug=False)
