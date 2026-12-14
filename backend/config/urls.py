@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.accounts.profile import OwnProfileView
 from apps.accounts.views import (
     CsrfView,
     CurrentUserView,
@@ -48,6 +49,7 @@ urlpatterns = [
     path("api/v1/payments/paypal/sandbox/webhook/", PayPalSandboxWebhookView.as_view(),
          name="paypal-sandbox-webhook"),
     path("api/v1/me/", CurrentUserView.as_view(), name="current-user"),
+    path("api/v1/me/profile/", OwnProfileView.as_view(), name="own-profile"),
     path("api/v1/me/consultations/", ConsultationListView.as_view(), name="consultation-list"),
     path("api/v1/me/consultations/<int:pk>/", ConsultationDetailView.as_view(),
          name="consultation-detail"),

@@ -1,5 +1,6 @@
 type AuthAction = 'register' | 'login' | 'logout'
 type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
+  | '/api/v1/me/profile/'
   | '/api/v1/me/professional/scheduling/'
   | '/api/v1/me/professional/availability/'
   | '/api/v1/me/guardian/' | '/api/v1/me/minors/'
@@ -15,6 +16,7 @@ type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
 const labels: Record<string, string> = {
+  current_password: 'Senha atual',
   cpf: 'CPF', phone: 'Telefone',
   username: 'Nome de usuário', password: 'Senha', first_name: 'Nome', last_name: 'Sobrenome',
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',

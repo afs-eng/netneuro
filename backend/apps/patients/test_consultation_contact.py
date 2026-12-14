@@ -121,6 +121,27 @@ class ConsultationContactTests(APITestCase):
             self.client.force_authenticate(self.professional.user)
             self.assertEqual(self.client.post(contact, {}).status_code, 409)
 
+    def test_phone_change_requires_new_consent_before_sharing(self):
+        self.user.set_password('Synthetic!42')
+        self.user.save()
+        row = self.paid()
+        path = f'{self.url}{row.pk}/'
+        self.assertEqual(self.client.post(path + 'contact-consent/', {
+            'revision': row.revision, 'decision': 'allow',
+        }).status_code, 200)
+        profile = '/api/v1/me/profile/'
+        version = self.client.get(profile).data['revision']
+        response = self.client.patch(profile, {
+            'revision': version, 'current_password': 'Synthetic!42', 'phone': '21999990099',
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.client.force_authenticate(self.professional.user)
+        detail = self.client.get(path).data
+        self.assertFalse(detail['patient_contact_allowed'])
+        self.assertNotIn('21999990099', str(detail))
+        with patch('apps.patients.booking_views.timezone.now', return_value=row.starts_at):
+            self.assertEqual(self.client.post(path + 'contact/', {}).status_code, 409)
+
     def test_contact_rechecks_relationship_status_and_time(self):
         row = self.paid()
         self.professional.whatsapp_phone = "+5511999990000"

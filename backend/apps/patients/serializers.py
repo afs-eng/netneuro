@@ -21,6 +21,18 @@ def age_at(birth, today):
     return today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
 
 
+def normalize_phone(value):
+    digits = re.sub(r"[ ()-]", "", value).removeprefix("+55")
+    if not re.fullmatch(r"[1-9][1-9](?:9[0-9]{8}|[2-5][0-9]{7})", digits):
+        raise serializers.ValidationError("Informe um telefone brasileiro com DDD.")
+    return "+55" + digits
+
+
+def validate_adult_birth(value):
+    if not 18 <= age_at(value, timezone.localdate()) <= 125:
+        raise serializers.ValidationError("Confira a data. Cadastro para maiores de 18 anos.")
+
+
 class PatientContactInput(StrictInputSerializer):
     cpf = serializers.RegexField(r"^(?:[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})$",
                                  write_only=True, max_length=14)
@@ -34,11 +46,7 @@ class PatientContactInput(StrictInputSerializer):
                 raise serializers.ValidationError("Confira os dígitos do CPF.")
         return salted_hmac("netneuro.patient.cpf", digits, algorithm="sha256").hexdigest()
 
-    def validate_phone(self, value):
-        digits = re.sub(r"[ ()-]", "", value).removeprefix("+55")
-        if not re.fullmatch(r"[1-9][1-9](?:9[0-9]{8}|[2-5][0-9]{7})", digits):
-            raise serializers.ValidationError("Informe um telefone brasileiro com DDD.")
-        return "+55" + digits
+    validate_phone = staticmethod(normalize_phone)
 
     def validate(self, attrs):
         attrs["cpf_digest"] = attrs.pop("cpf")
@@ -46,12 +54,7 @@ class PatientContactInput(StrictInputSerializer):
 
 
 class AdultRegistrationInput(PatientContactInput):
-    birth_date = serializers.DateField()
-
-    def validate_birth_date(self, value):
-        if not 18 <= age_at(value, timezone.localdate()) <= 125:
-            raise serializers.ValidationError("Confira a data. Cadastro para maiores de 18 anos.")
-        return value
+    birth_date = serializers.DateField(validators=[validate_adult_birth])
 
 
 class GuardianInputSerializer(StrictInputSerializer):

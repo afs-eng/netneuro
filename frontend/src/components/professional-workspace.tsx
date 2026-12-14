@@ -29,7 +29,8 @@ const sections = [
   { section: 'review', href: '/profissional/cadastro', label: 'Situação do cadastro' },
 ] as const
 
-export function ProfessionalWorkspace({ section = 'overview', relationshipId, onClinicalDirtyChange }: {
+export function ProfessionalWorkspace({ section = 'overview', relationshipId, onClinicalDirtyChange, children }: {
+  children?: React.ReactNode
   section?: ProfessionalSection; relationshipId?: number; onClinicalDirtyChange: (dirty: boolean) => void
 }) {
   const [profile, setProfile] = useState<OwnProfile | null>(null)
@@ -112,6 +113,7 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
       {profile.review_status === 'approved' && <Link href={`/psicologas/${profile.id}`} className="inline-flex min-h-11 items-center font-semibold underline">Ver meu perfil público</Link>}
     </section>}
     {section === 'profile' && <section id="meu-perfil" aria-labelledby="own-profile-title">
+      {children}
       <h3 id="own-profile-title" className="mb-5 text-lg font-semibold">Meu perfil profissional</h3>
       {message && <p role="status" className="!text-foreground">{message}</p>}
       <dl className="grid gap-4 text-sm sm:grid-cols-2">

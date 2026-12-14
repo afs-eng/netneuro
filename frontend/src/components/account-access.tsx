@@ -6,12 +6,13 @@ import Link from 'next/link'
 import { ProfessionalWorkspace, type ProfessionalSection } from '@/components/professional-workspace'
 import { FamilyWorkspace } from '@/components/family-workspace'
 import { PatientFields } from '@/components/patient-fields'
+import { PersonalData } from '@/components/personal-data'
 import { CareWorkspace, type CareProfessional } from '@/components/care-workspace'
 import { requestSession, responseError } from '@/lib/session-api'
 import { ConsultationsWorkspace } from '@/components/consultations-workspace'
 import type { BookingSelection } from '@/lib/consultations'
 
-type Account = {
+export type Account = {
   id: number
   first_name: string
   last_name: string
@@ -28,7 +29,7 @@ const labels: Record<string, string> = {
 export function AccountAccess({ audience = 'patient', professionalSection = 'overview', patientSection = 'overview', careProfessional, relationshipId, bookingSelection }: {
   audience?: 'patient' | 'professional'
   professionalSection?: ProfessionalSection
-  patientSection?: 'overview' | 'family' | 'care' | 'consultations'
+  patientSection?: 'overview' | 'family' | 'care' | 'consultations' | 'data'
   careProfessional?: CareProfessional
   relationshipId?: number
   bookingSelection?: BookingSelection
@@ -151,6 +152,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
           </div> : audience === 'patient' ? <div className="mb-4">
             <nav aria-label="Seções da área do paciente" className="my-5 flex flex-wrap gap-2 text-sm">
               <Link href="/conta" aria-current={patientSection === 'overview' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Início</Link>
+              <Link href="/conta/dados" aria-current={patientSection === 'data' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium aria-[current=page]:bg-primary aria-[current=page]:text-white">Meus dados</Link>
               <Link href="/conta/acompanhamentos" aria-current={patientSection === 'care' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Meus acompanhamentos</Link>
               <Link href="/conta/consultas" aria-current={patientSection === 'consultations' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Minhas consultas</Link>
               <Link href="/conta/menores" aria-current={patientSection === 'family' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-medium">Menores sob minha responsabilidade</Link>
@@ -161,6 +163,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
             <p className="text-sm !text-foreground">Reservas estão em Minhas consultas, para contas de teste autorizadas. Checkout PayPal Sandbox quando configurado, sem dinheiro real; chamada manual pelo WhatsApp da profissional, fora da plataforma.</p>
             </>}
           </div> : null}
+          {matchingAudience && patientSection === 'data' && <PersonalData key={account.id} account={account} onSaved={setAccount} />}
           {matchingAudience && audience === 'patient' && patientSection === 'family' && <FamilyWorkspace key={account.id} account={account} />}
           {matchingAudience && audience === 'patient' && patientSection === 'consultations' && (account.role === 'patient'
             ? <ConsultationsWorkspace key={account.id} audience="patient" selection={bookingSelection} />
@@ -169,7 +172,9 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
             ? <CareWorkspace key={account.id} audience="patient" professional={careProfessional} />
             : <p className="my-5 !text-foreground">O fluxo atual de acompanhamento é exclusivo para o próprio paciente adulto. Atendimento de menores permanece bloqueado até a verificação de responsabilidade e autorização escrita.</p>)}
           {!professionalWorkspace && <Button className="min-h-11" onClick={signOut} disabled={busy}>{busy ? 'Saindo…' : 'Sair da conta'}</Button>}
-          {account.role === 'professional' && audience === 'professional' && <ProfessionalWorkspace key={account.id} section={professionalSection} relationshipId={relationshipId} onClinicalDirtyChange={setClinicalDirty} />}
+          {account.role === 'professional' && audience === 'professional' && <ProfessionalWorkspace key={account.id} section={professionalSection} relationshipId={relationshipId} onClinicalDirtyChange={setClinicalDirty}>
+            {professionalSection === 'profile' && <PersonalData account={account} onSaved={setAccount} />}
+          </ProfessionalWorkspace>}
         </>
       ) : (
         <>

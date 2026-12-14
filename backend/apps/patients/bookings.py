@@ -132,6 +132,18 @@ def patient_contact_allowed(row):
                and item.actor_id == row.patient.account_id for item in row.events.all())
 
 
+def revoke_on_phone_change(patient, user):
+    """Chamado com o paciente bloqueado, na mesma transação da troca de número."""
+    visits = Consultation.objects.filter(
+        Consultation.for_patient(patient), status="confirmed", ends_at__gt=timezone.now(),
+    ).select_for_update(of=("self",)).order_by("pk").prefetch_related("events")
+    for row in visits:
+        if patient_contact_allowed(row):
+            row.revision += 1
+            row.save(update_fields=["revision"])
+            event(row, "contact_revoked", user)
+
+
 def require_contact(row):
     if (row.status != "confirmed" or row.payment_status != "paid" or row.needs_review
             or timezone.now() >= row.ends_at):

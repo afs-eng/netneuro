@@ -110,6 +110,7 @@ Acesse http://localhost:3000. O site público é voltado a pacientes e carrega a
 | `/conta/consultas` | Revisão, reserva e consultas do paciente adulto, somente testes locais |
 | `/profissional/consultas` | Reservas/consultas dos próprios pacientes e registro de desfecho; somente testes locais |
 | `/conta` | Cadastro/login de paciente ou responsável; cadastro separado de menores e acompanhamento do vínculo pendente |
+| `/conta/dados` | Meus dados: editar nome, e-mail de acesso, nascimento cadastrado e telefone do paciente com a senha atual. Trocar o número revoga autorizações de WhatsApp vigentes. |
 | `/profissional` | Cadastro/login profissional, dados do próprio perfil e situação da análise |
 | `/demonstracao` | Protótipo anterior, com perfis e operações fictícias; não depende da API |
 
@@ -136,6 +137,7 @@ Para cadastro/login pelo frontend, o backend confia em `http://localhost:3000` e
 | GET | `/api/v1/professionals/` | Público; apenas aprovadas, CRP verificado e conta ativa de profissional |
 | GET | `/api/v1/professionals/{id}/` | Público, com as mesmas restrições |
 | GET | `/api/v1/me/` | Autenticado; dados básicos da própria conta |
+| GET, PATCH | `/api/v1/me/profile/` | Somente titular. Enviar `revision` da leitura, `current_password` e campos alterados. CPF não editável. Revisão desatualizada retorna 409. |
 | GET/POST | `/api/v1/me/guardian/` | Próprios dados de responsável; criação com CSRF, sem verificação automática |
 | GET/POST | `/api/v1/me/minors/` | Próprios cadastros de menores; criação com CSRF e vínculo sempre pendente |
 | GET | `/api/v1/me/minors/{id}/` | Somente o vínculo da própria conta, enquanto menor; sem acesso clínico |
