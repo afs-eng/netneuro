@@ -79,6 +79,13 @@ class BookingTests(APITestCase):
         slots = self.client.get(url).data["days"][0]["slots"]
         self.assertIn(self.start.isoformat(), [item["starts_at"] for item in slots])
 
+    def test_missing_relationship_guides_patient_without_creating_reservation(self):
+        other = professional("another-professional")
+        response = self.reserve(professional=other.pk)
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("Solicite acompanhamento", response.data["detail"])
+        self.assertFalse(Consultation.objects.exists())
+
     def test_needs_accepted_adult_relationship_and_cannot_inject_financial_fields(self):
         self.link.status = "pending"
         self.link.activated_at = None

@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -44,9 +45,14 @@ def lock_context(patient_id, professional_id):
         Professional.objects.select_for_update(of=("self",)).select_related("user"),
         pk=professional_id,
     )
-    link = get_object_or_404(
-        CareRelationship.objects.select_for_update(), patient=patient, professional=profile,
-    )
+    try:
+        link = get_object_or_404(
+            CareRelationship.objects.select_for_update(), patient=patient, professional=profile,
+        )
+    except Http404:
+        raise NotFound(
+            "Solicite acompanhamento com esta psicóloga e aguarde o aceite antes de reservar."
+        ) from None
     return patient, profile, link
 
 

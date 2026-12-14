@@ -40,10 +40,21 @@ function validationMessages(value: unknown, path: string[] = []): string[] {
 
 export async function responseError(response: Response): Promise<string> {
   if (response.status === 429) return 'Muitas tentativas. Aguarde antes de tentar novamente.'
-  if (response.status === 403) return 'Sua sessão expirou, a origem não foi autorizada ou esta ação não é permitida para sua conta. Recarregue os dados e tente entrar novamente.'
+  if (response.status === 403) {
+    const data: unknown = await response.json().catch(() => null)
+    if (data && typeof data === 'object' && 'detail' in data
+      && data.detail === 'Homologação restrita a contas de teste autorizadas.') {
+      return 'Agendamentos e pagamentos estão disponíveis apenas para contas de teste autorizadas. O cadastro não libera o acesso automaticamente.'
+    }
+    return 'Sua sessão expirou, a origem não foi autorizada ou esta ação não é permitida para sua conta. Recarregue os dados e tente entrar novamente.'
+  }
   if (response.status >= 500) return 'A API está indisponível. Tente novamente mais tarde.'
   try {
     const data: unknown = await response.json()
+    if (response.status === 400 && Array.isArray(data) && data.length > 0
+      && data.every(item => typeof item === 'string' && item.trim())) {
+      return data.join(' ')
+    }
     if (data && typeof data === 'object' && !Array.isArray(data)) {
       const messages = validationMessages(data)
       if (messages.length) return messages.join(' ')

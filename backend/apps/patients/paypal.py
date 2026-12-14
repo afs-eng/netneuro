@@ -2,10 +2,11 @@
 
 import base64
 import json
+import logging
 import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -19,12 +20,19 @@ from .care_views import Conflict
 from .models import Consultation, PayPalSandboxOrder
 
 API_ORIGIN = "https://api-m.sandbox.paypal.com"
+logger = logging.getLogger(__name__)
 IDENTIFIER = re.compile(r"[A-Za-z0-9-]{1,64}\Z")
 
 
 class PayPalUnavailable(APIException):
     status_code = 503
     default_detail = "PayPal Sandbox indisponível ou não configurado. Nenhuma aprovação presumida."
+
+
+def unavailable(stage, reason):
+    # Somente categorias internas e status numérico; nunca URL, corpo ou exceção.
+    logger.warning("paypal_sandbox stage=%s reason=%s", stage, reason)
+    return PayPalUnavailable()
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -49,19 +57,24 @@ def return_origin():
             raise ValueError
         _ = parsed.port
     except ValueError:
-        raise PayPalUnavailable() from None
+        raise unavailable("config", "return_origin") from None
     return origin.rstrip("/")
 
 
 class PayPalClient:
     def __init__(self):
         if not configured():
-            raise PayPalUnavailable()
+            raise unavailable("config", "incomplete")
         self.token = None
 
     def _send(self, method, path, body, headers):
         if not path.startswith("/v") or path.startswith("//"):
             raise PayPalUnavailable()
+        stage = {
+            "/v1/oauth2/token": "oauth",
+            "/v2/checkout/orders": "create_order",
+            "/v1/notifications/verify-webhook-signature": "verify_signature",
+        }.get(path, "capture" if path.endswith("/capture") else "get_order")
         try:
             request = Request(API_ORIGIN + path, data=body, headers=headers, method=method)
             with build_opener(NoRedirect()).open(request, timeout=12) as response:
@@ -72,9 +85,13 @@ class PayPalClient:
                 if not isinstance(data, dict):
                     raise ValueError
                 return data
-        except (URLError, TimeoutError, OSError, ValueError):
-            # Não imprimir erro HTTP, corpo, credenciais ou resposta do pagador.
-            raise PayPalUnavailable() from None
+        except HTTPError as exc:
+            exc.close()
+            raise unavailable(stage, f"http_{exc.code:d}") from None
+        except (URLError, TimeoutError, OSError):
+            raise unavailable(stage, "connection") from None
+        except ValueError:
+            raise unavailable(stage, "invalid_response") from None
 
     def request(self, method, path, *, data=None, request_id=None, raw=None):
         if self.token is None:
@@ -87,7 +104,7 @@ class PayPalClient:
                 "Content-Type": "application/x-www-form-urlencoded",
             }).get("access_token")
             if not isinstance(token, str) or not token:
-                raise PayPalUnavailable()
+                raise unavailable("oauth", "missing_token")
             self.token = token
         headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json",
                    "Prefer": "return=representation"}
@@ -143,7 +160,7 @@ def checkout(row):
         })
         order_id = data.get("id")
         if not isinstance(order_id, str) or not IDENTIFIER.fullmatch(order_id):
-            raise PayPalUnavailable()
+            raise unavailable("create_order", "invalid_id")
         validate_order(data, row, order_id)
         with transaction.atomic():
             stored = PayPalSandboxOrder.objects.select_for_update().get(pk=order.pk)

@@ -2,7 +2,7 @@ import json
 from datetime import timedelta
 from io import BytesIO, StringIO
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -22,6 +22,22 @@ from .paypal import PayPalClient, PayPalUnavailable
 class PayPalTests(APITestCase):
     setUp = test_bookings.BookingTests.setUp
     reserve = test_bookings.BookingTests.reserve
+
+    @patch('apps.patients.paypal.build_opener')
+    def test_checkout_diagnostics_redact_provider_data(self, opener):
+        pk = self.reserve().data['id']
+        for stage, status in [('oauth', 401), ('create_order', 422)]:
+            error = HTTPError('private', status, 'private', {}, BytesIO(b'private'))
+            opener.return_value.open.side_effect = (
+                [error] if stage == 'oauth' else [BytesIO(b'{"access_token":"private"}'), error]
+            )
+            with self.assertLogs('apps.patients.paypal', level='WARNING') as logs:
+                response = self.client.post(f'{self.url}{pk}/checkout/', {})
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual([r.getMessage() for r in logs.records],
+                             [f'paypal_sandbox stage={stage} reason=http_{status}'])
+            self.assertNotIn(b'private', response.content)
+            self.assertFalse(PaymentReceipt.objects.exists())
 
     def order(self, row, status="APPROVED"):
         return {"id": "SYNTHETICORDER1", "intent": "CAPTURE", "status": status,
