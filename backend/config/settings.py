@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -6,7 +7,21 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(DJANGO_DEBUG=(bool, False))
-environ.Env.read_env(BASE_DIR / ".env")
+
+
+def _redact_env_warning(record):
+    # django-environ pode incluir a linha inteira de configuração no aviso.
+    record.msg, record.args = "Aviso ao carregar a configuração local. Confira o formato.", ()
+    return True
+
+
+if not env.bool("NETNEURO_SKIP_DOTENV", default=False):
+    _env_logger = logging.getLogger(environ.Env.__module__)
+    _env_logger.addFilter(_redact_env_warning)
+    try:
+        environ.Env.read_env(BASE_DIR / ".env")
+    finally:
+        _env_logger.removeFilter(_redact_env_warning)
 
 DEBUG = env("DJANGO_DEBUG")
 # Incremento de rascunhos com dados sintéticos. Sem opção de ativação por env em produção.

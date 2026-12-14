@@ -58,6 +58,10 @@ class ConsultationContactTests(APITestCase):
         self.client.post(f"{self.url}{reservation['id']}/cancel/", {"revision": 1})
         row = self.paid()
         url = f"{self.url}{row.pk}/contact/"
+        self.assertEqual(self.client.post(url, {}).status_code, 409)
+        clock = patch('apps.patients.booking_views.timezone.now', return_value=row.starts_at)
+        clock.start()
+        self.addCleanup(clock.stop)
         self.assertEqual(self.client.post(url, {}).status_code, 503)
         self.professional.whatsapp_phone = "+5511999990000"
         self.professional.save()
@@ -75,7 +79,7 @@ class ConsultationContactTests(APITestCase):
             self.client.force_authenticate(other)
             self.assertIn(self.client.post(url, {}).status_code, (403, 404))
         self.client.force_authenticate(self.professional.user)
-        self.assertEqual(self.client.post(url, {}).status_code, 200)
+        self.assertEqual(self.client.post(url, {}).status_code, 409)
         csrf_client = self.client_class(enforce_csrf_checks=True)
         csrf_client.force_login(self.user)
         self.assertEqual(csrf_client.post(url, {}).status_code, 403)
@@ -85,6 +89,38 @@ class ConsultationContactTests(APITestCase):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.post(url, {}).status_code, 403)
 
+    def test_patient_controls_sharing_per_visit_and_only_during_window(self):
+        self.link.delete()
+        row = self.paid()
+        path = f"{self.url}{row.pk}/"
+        consent, contact = path + 'contact-consent/', path + 'contact/'
+        grant = {"revision": row.revision, "decision": "allow"}
+        self.client.force_authenticate(self.professional.user)
+        self.assertEqual(self.client.post(consent, grant).status_code, 403)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(consent, grant).status_code, 200)
+        self.client.force_authenticate(self.professional.user)
+        self.assertNotIn(self.patient.phone, str(self.client.get(path).data))
+        opening = row.starts_at - timedelta(minutes=10)
+        with patch('apps.patients.booking_views.timezone.now') as clock:
+            clock.return_value = opening - timedelta(seconds=1)
+            self.assertEqual(self.client.post(contact, {}).status_code, 409)
+            clock.return_value = opening
+            response = self.client.post(contact, {})
+            self.assertEqual(response.data, {"channel": "whatsapp", "phone": self.patient.phone})
+            self.assertIn('no-store', response['Cache-Control'])
+            clock.return_value = row.ends_at
+            self.assertEqual(self.client.post(contact, {}).status_code, 409)
+            clock.return_value = row.starts_at
+            self.client.force_authenticate(self.user)
+            row.refresh_from_db()
+            self.assertEqual(self.client.post(consent, {
+                "revision": row.revision, "decision": "revoke",
+            }).status_code, 200)
+            self.assertEqual(self.client.post(consent, grant).status_code, 409)
+            self.client.force_authenticate(self.professional.user)
+            self.assertEqual(self.client.post(contact, {}).status_code, 409)
+
     def test_contact_rechecks_relationship_status_and_time(self):
         row = self.paid()
         self.professional.whatsapp_phone = "+5511999990000"
@@ -93,6 +129,9 @@ class ConsultationContactTests(APITestCase):
         with patch("apps.patients.booking_views.timezone.now",
                    return_value=row.ends_at + timedelta(seconds=1)):
             self.assertEqual(self.client.post(url, {}).status_code, 409)
+        clock = patch('apps.patients.booking_views.timezone.now', return_value=row.starts_at)
+        clock.start()
+        self.addCleanup(clock.stop)
         row.needs_review = True
         row.save()
         self.assertEqual(self.client.post(url, {}).status_code, 409)
@@ -110,7 +149,8 @@ class ConsultationContactTests(APITestCase):
         self.professional.review_status = "suspended"
         self.professional.save()
         url = f"{self.url}{row.pk}/contact/"
-        self.assertEqual(self.client.post(url, {}).status_code, 404)
+        with patch('apps.patients.booking_views.timezone.now', return_value=row.starts_at):
+            self.assertEqual(self.client.post(url, {}).status_code, 404)
         self.professional.review_status = "approved"
         self.professional.save()
         response = self.client.post(f"{self.url}{row.pk}/cancel/", {"revision": row.revision})

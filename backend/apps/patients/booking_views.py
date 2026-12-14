@@ -30,6 +30,10 @@ class ChangeInput(StrictInputSerializer):
     revision = serializers.IntegerField(min_value=1)
 
 
+class ContactConsentInput(ChangeInput):
+    decision = serializers.ChoiceField(choices=["allow", "revoke"])
+
+
 class RescheduleInput(ChangeInput):
     starts_at = serializers.DateTimeField()
 
@@ -53,6 +57,14 @@ class ConsultationOutput(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     events = EventOutput(many=True, read_only=True)
     paypal_checkout_started = serializers.SerializerMethodField()
+    patient_contact_allowed = serializers.SerializerMethodField()
+    contact_opens_at = serializers.SerializerMethodField()
+
+    def get_patient_contact_allowed(self, obj):
+        return bookings.patient_contact_allowed(obj)
+
+    def get_contact_opens_at(self, obj):
+        return (obj.starts_at - bookings.CONTACT_LEAD).isoformat()
 
     def get_paypal_checkout_started(self, obj):
         order = getattr(obj, "paypalsandboxorder", None)
@@ -68,7 +80,8 @@ class ConsultationOutput(serializers.ModelSerializer):
         fields = ("id", "professional_name", "professional_id", "patient_name", "starts_at",
                   "ends_at", "expires_at", "status", "payment_status", "amount_cents",
                   "professional_cents", "currency", "policy_version", "policy_accepted_at",
-                  "revision", "needs_review", "events", "paypal_checkout_started")
+                  "revision", "needs_review", "events", "paypal_checkout_started",
+                  "patient_contact_allowed", "contact_opens_at")
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -121,10 +134,12 @@ class ConsultationActionView(ConsultationListView):
     def post(self, request, pk):
         professional = request.user.role == "professional"
         if (self.action == "outcome" and not professional
-                or self.action in ("reschedule", "checkout", "verify-payment") and professional):
+                or self.action in ("reschedule", "checkout", "verify-payment", "contact-consent")
+                and professional):
             raise PermissionDenied("Esta operação não está disponível para seu perfil.")
         row = get_object_or_404(self.get_queryset(), pk=pk)
         input_type = {"reschedule": RescheduleInput, "outcome": OutcomeInput,
+                      "contact-consent": ContactConsentInput,
                       "checkout": StrictInputSerializer, "room": StrictInputSerializer,
                       "contact": StrictInputSerializer, "verify-payment": StrictInputSerializer}
         serializer = input_type.get(self.action, ChangeInput)(data=request.data)
@@ -132,16 +147,13 @@ class ConsultationActionView(ConsultationListView):
         data = serializer.validated_data
         if self.action == "verify-payment":
             return Response(ConsultationOutput(paypal.verify_payment(row)).data)
+        if self.action == "contact-consent":
+            updated = bookings.change_contact_consent(row, request.user, **data)
+            return Response(ConsultationOutput(updated).data)
         if self.action == "contact":
-            if (row.status != "confirmed" or row.payment_status != "paid"
-                    or row.needs_review or timezone.now() >= row.ends_at):
-                raise Conflict("Contato disponível apenas para consulta paga, confirmada, "
-                               "sem pendências e ainda não encerrada.")
-            check_participants(row)
-            phone = row.professional.whatsapp_phone
+            phone = bookings.whatsapp_contact(row, request.user)
             if not phone:
-                raise IntegrationPending("A profissional ainda não cadastrou o WhatsApp "
-                                         "para atendimento.")
+                raise IntegrationPending("Contato de WhatsApp não cadastrado.")
             return Response({"channel": "whatsapp", "phone": phone})
         if self.action == "checkout":
             if row.status != "reserved" or row.expires_at <= timezone.now():

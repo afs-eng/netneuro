@@ -59,7 +59,7 @@ export function ConsultationsWorkspace({ audience, selection }: {
     setConfirm(null); setEditing(null); setPage(targetPage); setReload(value => value + 1)
   }
 
-  async function mutate(path: Parameters<typeof requestSession>[0], data: Record<string, string | number>) {
+  async function mutate(path: Parameters<typeof requestSession>[0], data: Record<string, string | number>, notice?: string) {
     if (operation.current || loading) return
     const controller = new AbortController()
     operation.current = controller
@@ -68,7 +68,7 @@ export function ConsultationsWorkspace({ audience, selection }: {
       const response = await requestSession(path, 'POST', data, controller.signal)
       if (!response.ok) throw new Error(await responseError(response))
       if (!controller.signal.aborted) {
-        setMessage('Operação registrada. Confira a situação atualizada abaixo. Reserva não é confirmação de consulta.')
+        setMessage(notice ?? 'Operação registrada. Confira a situação atualizada abaixo.')
         refresh()
       }
     } catch (cause) {
@@ -110,9 +110,12 @@ export function ConsultationsWorkspace({ audience, selection }: {
             {audience === 'patient' && row.status === 'confirmed' && <Button variant="outline" disabled={busy || row.needs_review} onClick={() => { setConfirm(null); setEditing(row.id) }}>Remarcar consulta</Button>}
           </div>
           {audience === 'patient' && (row.status === 'reserved' || row.status === 'expired') && (!expired || row.paypal_checkout_started) && <PayPalCheckout key={`paypal-${row.id}-${row.revision}`} row={row} expired={expired} disabled={busy} onVerified={() => refresh()} />}
-          {row.status === 'confirmed' && (audience === 'patient'
-            ? <ConsultationContact key={`contact-${row.id}-${row.revision}`} id={row.id} disabled={busy || row.needs_review} />
-            : <p className="text-sm">O paciente poderá consultar seu WhatsApp cadastrado no perfil privado enquanto a consulta estiver paga e confirmada, sem pendências e antes do fim previsto. A chamada é iniciada manualmente no WhatsApp; não há sala integrada nem confirmação automática de presença.</p>)}
+          {row.status === 'confirmed' && row.payment_status === 'paid' && now < Date.parse(row.ends_at) &&
+            <ConsultationContact key={`contact-${row.id}-${row.revision}`} row={row} audience={audience}
+              now={now} disabled={busy} onConsent={decision => void mutate(
+                `/api/v1/me/consultations/${row.id}/contact-consent/`, { decision, revision: row.revision },
+                decision === 'allow' ? 'Contato autorizado para esta consulta.' : 'Autorização retirada.',
+              )} />}
           {audience === 'professional' && row.status === 'confirmed' && <fieldset disabled={busy || now < Date.parse(row.ends_at)} className="space-y-2">
             <legend className="text-sm font-medium">Registrar desfecho após o horário final</legend>
             <div className="flex flex-wrap gap-2">{[['completed', 'Atendimento realizado'], ['patient_absent', 'Paciente ausente'], ['professional_absent', 'Profissional ausente']].map(([outcome, label]) => <Button key={outcome} variant="outline" onClick={() => { setEditing(null); setConfirm({ row, outcome }) }}>{label}</Button>)}</div>
@@ -179,8 +182,14 @@ function PayPalCheckout({ row, expired, disabled, onVerified }: {
   </section>
 }
 
-function ConsultationContact({ id, disabled }: { id: number; disabled: boolean }) {
-  const [phone, setPhone] = useState('')
+function ConsultationContact({ row, audience, now, disabled, onConsent }: {
+  row: Consultation; audience: 'patient' | 'professional'; now: number; disabled: boolean
+  onConsent: (decision: 'allow' | 'revoke') => void
+}) {
+  const patient = audience === 'patient'
+  const allowed = row.patient_contact_allowed
+  const opensAt = Date.parse(row.contact_opens_at)
+  const open = now >= opensAt && !row.needs_review && (patient || allowed)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const operation = useRef<AbortController | null>(null)
@@ -188,18 +197,23 @@ function ConsultationContact({ id, disabled }: { id: number; disabled: boolean }
   useEffect(() => () => operation.current?.abort(), [])
 
   async function reveal() {
-    if (operation.current) return
+    if (operation.current || !open) return
     const controller = new AbortController()
     operation.current = controller
-    setBusy(true); setError(''); setPhone('')
+    setBusy(true); setError('')
     try {
-      const response = await requestSession(`/api/v1/me/consultations/${id}/contact/`, 'POST', {}, controller.signal)
-      if (response.status === 503) throw new Error('Contato indisponível. A profissional precisa cadastrar o WhatsApp e o ambiente deve permitir agendamentos.')
+      const response = await requestSession(`/api/v1/me/consultations/${row.id}/contact/`, 'POST', {}, controller.signal)
+      if (response.status === 503) throw new Error('WhatsApp indisponível. Confira o cadastro do telefone ou procure o suporte.')
       if (!response.ok) throw new Error(await responseError(response))
       const data: unknown = await response.json()
       if (!data || typeof data !== 'object' || !('phone' in data) || typeof data.phone !== 'string'
         || !/^\+[1-9][0-9]{7,14}$/.test(data.phone)) throw new Error('Contato indisponível. Recarregue a consulta.')
-      if (!controller.signal.aborted) setPhone(data.phone)
+      if (controller.signal.aborted || Date.now() >= Date.parse(row.ends_at)) return
+      const link = document.createElement('a')
+      link.href = `https://wa.me/${data.phone.slice(1)}`
+      link.referrerPolicy = 'no-referrer'
+      link.rel = 'noreferrer noopener'
+      link.click()
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error && !(cause instanceof TypeError)
         ? cause.message : 'Não foi possível consultar o contato. Tente novamente.')
@@ -213,11 +227,26 @@ function ConsultationContact({ id, disabled }: { id: number; disabled: boolean }
   }
 
   return <section className="space-y-2 rounded-lg bg-secondary p-4" aria-label="Contato externo para atendimento">
-    <p className="text-sm">Ao abrir o WhatsApp, você sairá da plataforma e poderá compartilhar seu número com a profissional. Inicie a chamada de vídeo manualmente no horário combinado. Não envie documentos ou informações clínicas pela conversa. Abrir o contato não comprova presença nem conclui a consulta.</p>
-    <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void reveal()}>{busy ? 'Consultando contato…' : 'Consultar WhatsApp da profissional'}</Button>
+    <Button type="button" className="w-full sm:w-auto" disabled={!open || disabled || busy} onClick={() => void reveal()}>
+      {busy ? 'Abrindo WhatsApp…' : patient ? 'Acessar atendimento pelo WhatsApp' : 'Iniciar atendimento pelo WhatsApp'}
+    </Button>
+    <div role="status" className="text-sm">
+      {row.needs_review ? 'Contato suspenso enquanto a consulta estiver em análise.'
+        : !Number.isFinite(opensAt) ? 'Atualize a página para consultar o horário de acesso.'
+          : now < opensAt ? `Acesso a partir de ${consultationDate(row.contact_opens_at)} (Brasília), 10 minutos antes da consulta.`
+            : 'Abra a conversa e toque na câmera para iniciar a chamada. Seu número poderá ficar visível no WhatsApp.'}
+    </div>
+    {!patient && !allowed && <p className="text-sm">O paciente pode iniciar a conversa ou autorizar o contato. Após a autorização, clique em “Recarregar consultas”.</p>}
+    {patient && (!row.needs_review || allowed) && <div className="border-t border-border pt-2 text-sm">
+      <p>{allowed ? 'Você autorizou a psicóloga a acessar seu telefone nesta consulta. Retirar a autorização impede novos acessos, mas não apaga um número já compartilhado.'
+        : 'Opcional: permita que a psicóloga acesse seu telefone cadastrado e inicie a conversa nesta consulta. Você também pode chamar a profissional por conta própria.'}</p>
+      <Button type="button" variant="outline" className="mt-2" disabled={disabled || busy}
+        onClick={() => onConsent(allowed ? 'revoke' : 'allow')}>
+        {allowed ? 'Retirar autorização' : 'Autorizar contato pelo WhatsApp'}
+      </Button>
+    </div>}
     <div ref={result} tabIndex={-1}>
       {error && <p role="alert">{error}</p>}
-      {phone && !disabled && <a href={`https://wa.me/${phone.slice(1)}`} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="inline-flex min-h-11 items-center break-all font-semibold underline">Abrir conversa no WhatsApp (nova aba)</a>}
     </div>
   </section>
 }

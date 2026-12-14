@@ -167,12 +167,16 @@ e foi preservado. O modelo comercial continua o aprovado, não o SaaS da referê
 - Campo privado, ausente dos serializers públicos e das listagens/detalhes de consulta.
   Alterar somente o telefone mantém a aprovação; dados públicos continuam voltando
   para análise. Revisão otimista e bloqueio de perfil suspenso preservados.
-- `POST /api/v1/me/consultations/{id}/contact/` com corpo vazio e CSRF: apenas
-  participante autenticado, consulta paga/confirmada, sem análise pendente, antes do
-  fim previsto e com participantes elegíveis. Não é janela de entrada em
-  sala: o contato pode ser consultado desde a confirmação, não só no início previsto.
-  Retorna apenas canal e telefone com `no-store`; número ausente retorna 503.
-- Paciente clica em Consultar WhatsApp e depois Abrir conversa (nova aba). O link
+- `POST /api/v1/me/consultations/{id}/contact/` com corpo vazio e CSRF: somente
+  participantes elegíveis de consulta paga e confirmada, sem pendência, a partir de
+  10 minutos antes do início até o fim previsto (exclusivo). Retorna apenas canal e
+  telefone da outra parte com `no-store`; número ausente retorna 503.
+- O paciente pode iniciar a conversa sem autorizar a divulgação prévia de seu telefone.
+  Para a profissional iniciar, o paciente precisa autorizar naquela consulta em
+  `POST /api/v1/me/consultations/{id}/contact-consent/` com `revision` e `decision`
+  (`allow` ou `revoke`). A autorização fica no histórico da revisão, sem telefone.
+  Remarcar invalida a autorização. A profissional deve recarregar a lista após o aceite.
+- O botão de atendimento abre a conversa no WhatsApp. O link
   `https://wa.me/<digitos>` não leva texto, identidade ou dados clínicos; sem referrer.
   Não se envia mensagem automaticamente e a videochamada precisa ser iniciada
   manualmente no WhatsApp. Aviso informa saída da plataforma e exposição dos números.

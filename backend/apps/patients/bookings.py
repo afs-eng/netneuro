@@ -21,6 +21,7 @@ from .models import CareRelationship, Consultation, ConsultationEvent, Patient, 
 from .serializers import age_at
 
 POLICY_VERSION = "2026-12-08"
+CONTACT_LEAD = timedelta(minutes=10)
 
 
 def occupied(now=None):
@@ -123,6 +124,55 @@ def lock_consultation(consultation):
     patient, profile, link = lock_context(consultation.patient.pk, consultation.professional.pk)
     row = Consultation.objects.select_for_update().get(pk=consultation.pk)
     return row, patient, profile, link
+
+
+def patient_contact_allowed(row):
+    # Cada ação altera a revisão. Remarcar ou revogar invalida a autorização anterior.
+    return any(item.kind == "contact_allowed" and item.revision == row.revision
+               and item.actor_id == row.patient.account_id for item in row.events.all())
+
+
+def require_contact(row):
+    if (row.status != "confirmed" or row.payment_status != "paid" or row.needs_review
+            or timezone.now() >= row.ends_at):
+        raise Conflict("Contato disponível apenas para consulta paga, confirmada, "
+                       "sem pendências e ainda não encerrada.")
+
+
+@transaction.atomic
+def change_contact_consent(consultation, user, revision, decision):
+    row, patient, profile, link = lock_consultation(consultation)
+    if user.role != "patient" or patient.account_id != user.pk:
+        raise PermissionDenied()
+    if row.revision != revision:
+        raise Conflict("A consulta mudou. Recarregue as consultas antes de continuar.")
+    allow = decision == "allow"
+    if allow:
+        require_contact(row)
+        require_eligible(patient, profile, link)
+        if not patient.phone:
+            raise Conflict("Seu cadastro não possui um telefone. Inicie a conversa você mesmo.")
+    if patient_contact_allowed(row) != allow:
+        row.revision += 1
+        row.save(update_fields=["revision"])
+        event(row, "contact_allowed" if allow else "contact_revoked", user)
+    return row
+
+
+@transaction.atomic
+def whatsapp_contact(consultation, user):
+    row, patient, profile, link = lock_consultation(consultation)
+    require_contact(row)
+    require_eligible(patient, profile, link)
+    if timezone.now() < row.starts_at - CONTACT_LEAD:
+        raise Conflict("O WhatsApp será liberado 10 minutos antes do horário da consulta.")
+    if user.role == "professional" and user.pk == profile.user_id:
+        if not patient_contact_allowed(row):
+            raise Conflict("O paciente ainda não autorizou o contato nesta consulta.")
+        return patient.phone
+    if user.role == "patient" and user.pk == patient.account_id:
+        return profile.whatsapp_phone
+    raise PermissionDenied()
 
 
 @transaction.atomic

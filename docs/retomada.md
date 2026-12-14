@@ -4,6 +4,14 @@ Atualizado em 14/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### WhatsApp nos dois painéis — implementação local
+
+O operador confirmou o fluxo de pagamento. A versão local acrescenta autorização
+opcional por consulta e janela de contato, sem migração. Ver `docs/consultations.md`.
+QA sintético: autorização pelo paciente em tela móvel e botão habilitado para a
+profissional em desktop. Teste externo da conversa pendente. Para testes isolados
+com PostgreSQL, usar `NETNEURO_SKIP_DOTENV=true` e configuração local explícita.
+
 ### Cadastro único e primeira consulta independente (14/12/2026)
 
 O operador confirmou pagamento Sandbox na versão anterior. O novo fluxo está local:
