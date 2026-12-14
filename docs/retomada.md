@@ -4,6 +4,20 @@ Atualizado em 14/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Cadastro único e primeira consulta independente (14/12/2026)
+
+O operador confirmou pagamento Sandbox na versão anterior. O novo fluxo está local:
+ver `docs/patient-registration.md` e `docs/consultations.md`. Novo backup criptografado
+de 14/12 às 17:06 UTC: restauração isolada em PostgreSQL 18 registrada como PASS,
+SHA-256 e tamanho conferidos. Confirmar a remoção do IP temporário no Render.
+Aplicar `patients/0008_independent_booking` no deploy do backend antes de testar
+o frontend. Após gravar reservas diretas, não reverter a migração nem voltar ao
+backend que pressupõe vínculo obrigatório; se houver falha, suspender novas reservas,
+conciliar pedidos em curso e corrigir para frente. Revalidar em homologação com
+contas fictícias autorizadas e sem vínculo, incluindo retorno automático e webhook.
+
+As anotações abaixo registram o histórico das versões anteriores.
+
 ### Backup local concluído em 14/12/2026
 
 Atualização 14/12/2026: o assistente temporário abaixo foi substituído por

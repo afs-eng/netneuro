@@ -15,6 +15,8 @@ class Patient(models.Model):
     # Registro assistencial separado da conta: não cria login nem prontuário automaticamente.
     full_name = models.CharField("nome completo", max_length=150)
     birth_date = models.DateField("nascimento")
+    cpf_digest = models.CharField(max_length=64, null=True, unique=True, editable=False)
+    phone = models.CharField(max_length=14, null=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     # Somente autocadastro adulto explícito; registros de menores permanecem sem conta.
     account = models.OneToOneField(
@@ -198,7 +200,30 @@ class ClinicalAddendum(models.Model):
 class Consultation(models.Model):
     """Reserva/consulta adulta; não contém prontuário nem dados de cartão."""
 
-    relationship = models.ForeignKey(CareRelationship, on_delete=models.PROTECT)
+    # Registros anteriores continuam referenciando o par clínico original.
+    relationship = models.ForeignKey(CareRelationship, on_delete=models.PROTECT, null=True)
+    direct_patient = models.ForeignKey(Patient, on_delete=models.PROTECT, null=True)
+    direct_professional = models.ForeignKey(
+        "professionals.Professional", on_delete=models.PROTECT, null=True,
+    )
+
+    @property
+    def patient(self):
+        return self.relationship.patient if self.relationship_id else self.direct_patient
+
+    @property
+    def professional(self):
+        return self.relationship.professional if self.relationship_id else self.direct_professional
+
+    @staticmethod
+    def for_patient(patient):
+        return models.Q(direct_patient=patient) | models.Q(relationship__patient=patient)
+
+    @staticmethod
+    def for_professional(profile):
+        return (models.Q(direct_professional=profile)
+                | models.Q(relationship__professional=profile))
+
     checkout_reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
@@ -227,6 +252,12 @@ class Consultation(models.Model):
         ordering = ("-starts_at", "-pk")
         indexes = [models.Index(fields=("status", "starts_at"), name="consultation_occupied")]
         constraints = [
+            models.CheckConstraint(condition=(
+                models.Q(relationship__isnull=False, direct_patient__isnull=True,
+                         direct_professional__isnull=True)
+                | models.Q(relationship__isnull=True, direct_patient__isnull=False,
+                           direct_professional__isnull=False)
+            ), name="consultation_single_participant_pair"),
             models.CheckConstraint(condition=(models.Q(ends_at__gt=models.F("starts_at"))
                                               & models.Q(blocked_until__gte=models.F("ends_at"))),
                                    name="consultation_valid_interval"),

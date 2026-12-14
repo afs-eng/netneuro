@@ -46,6 +46,35 @@ class EmailAuthTests(APITestCase):
             self.assertTrue(user.check_password(self.payload["password"]))
         self.assertEqual(self.client.get(reverse("current-user")).status_code, 403)
 
+    def test_single_adult_registration_and_duplicate_rollback(self):
+        patient = {"cpf": "529.982.247-25", "phone": "(11) 99999-0000", "birth_date": "1990-01-01"}
+        result = self.register(patient=patient)
+        self.assertEqual(result.status_code, 201, result.data)
+        profile = get_user_model().objects.get().patient_profile
+        self.assertEqual(profile.full_name, "Pessoa Fictícia")
+        self.assertEqual(profile.phone, "+5511999990000")
+        self.assertEqual(len(profile.cpf_digest), 64)
+        self.assertNotIn("patient", result.data)
+        self.assertEqual(self.register(email="other@example.invalid", patient={
+            **patient, "cpf": "52998224725",
+        }).status_code, 400)
+        self.assertEqual(get_user_model().objects.count(), 1)
+
+    def test_old_account_can_complete_registration_only_once(self):
+        self.register()
+        self.login()
+        url = "/api/v1/me/patient/"
+        data = {"cpf": "52998224725", "phone": "11999990000", "birth_date": "1990-01-01"}
+        for invalid in ({"cpf": "00000000000"}, {"birth_date": "2025-01-01"}, {"phone": "123"}):
+            result = self.client.patch(url, {**data, **invalid}, format="json", **self.csrf())
+            self.assertEqual(result.status_code, 400)
+        result = self.client.patch(url, data, format="json", **self.csrf())
+        self.assertTrue(result.data["registration_complete"])
+        self.assertNotIn("phone", result.data)
+        self.assertNotIn("cpf_digest", result.data)
+        retry = self.client.patch(url, data, format="json", **self.csrf())
+        self.assertEqual(retry.status_code, 409)
+
     def test_email_is_unique_ignoring_case_and_surrounding_spaces(self):
         self.assertEqual(self.register(email=" Pessoa@Example.invalid ").status_code, 201)
         self.assertEqual(self.register(email="PESSOA@example.invalid").status_code, 400)

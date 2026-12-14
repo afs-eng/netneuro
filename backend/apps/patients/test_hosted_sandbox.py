@@ -24,7 +24,7 @@ class HostedSandboxTests(APITestCase):
             self.assertEqual(response.data["status"], "reserved")
             self.assertEqual(self.client.get(self.url).status_code, 200)
             self.client.force_authenticate(self.professional.user)
-            self.assertEqual(self.client.get(self.url).data["count"], 1)
+            self.assertEqual(self.client.get(self.url).data["count"], 0)
 
     def test_staff_and_new_accounts_are_not_authorized_implicitly(self):
         user = get_user_model().objects.create_user(username="not-a-tester", is_staff=True)

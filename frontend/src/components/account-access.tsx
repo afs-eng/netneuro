@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { ProfessionalWorkspace, type ProfessionalSection } from '@/components/professional-workspace'
 import { FamilyWorkspace } from '@/components/family-workspace'
+import { PatientFields } from '@/components/patient-fields'
 import { CareWorkspace, type CareProfessional } from '@/components/care-workspace'
 import { requestSession, responseError } from '@/lib/session-api'
 import { ConsultationsWorkspace } from '@/components/consultations-workspace'
@@ -19,6 +20,7 @@ type Account = {
 }
 
 const labels: Record<string, string> = {
+  full_name: 'Nome completo', confirmation: 'Confirmar senha',
   username: 'Nome de usuário', password: 'Senha', first_name: 'Nome', last_name: 'Sobrenome',
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',
 }
@@ -36,6 +38,8 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
   const [available, setAvailable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [register, setRegister] = useState(false)
+  const [role, setRole] = useState('patient')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [clinicalDirty, setClinicalDirty] = useState(false)
@@ -62,15 +66,37 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
     setError('')
     setMessage('')
     try {
-      const response = await requestSession(register ? '/api/v1/auth/register/' : '/api/v1/auth/login/', 'POST', data)
+      if (register && data.confirmation !== data.password) throw new Error('As senhas não coincidem.')
+      delete data.confirmation
+      const adult = register && data.role === 'patient'
+      const { cpf, phone, birth_date, full_name, ...payload } = data
+      if (adult) {
+        const [first, ...rest] = full_name.trim().split(/\s+/)
+        if (!rest.length) throw new Error('Informe seu nome e sobrenome.')
+        payload.first_name = first
+        payload.last_name = rest.join(' ')
+      }
+      const response = await requestSession(register ? '/api/v1/auth/register/' : '/api/v1/auth/login/', 'POST',
+        adult ? { ...payload, patient: { cpf, phone, birth_date } } : payload)
       if (!response.ok) throw new Error(await responseError(response))
       if (register) {
         form.reset()
+        setShowPassword(false)
         setRegister(false)
+        if (adult) {
+          setMessage('Cadastro concluído. Entrando na sua conta…')
+          const session = await requestSession('/api/v1/auth/login/', 'POST', { email: data.email, password: data.password }).catch(() => null)
+          if (!session?.ok) { setMessage('Conta criada. Entre para continuar.'); return }
+          setAccount(await session.json()); setMessage('')
+          return
+        }
         setMessage(audience === 'professional'
           ? 'Cadastro profissional criado e aguardando revisão. Entre com seu e-mail e senha.'
           : 'Conta criada. Entre com seu e-mail e senha.')
-      } else setAccount(await response.json())
+      } else {
+        setShowPassword(false)
+        setAccount(await response.json())
+      }
     } catch (error) {
       setError(error instanceof Error && !(error instanceof TypeError)
         ? error.message : 'Falha de conexão. Tente novamente.')
@@ -158,18 +184,20 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
               <legend className="sr-only">{register ? 'Dados para cadastro' : 'Dados de acesso'}</legend>
               {!register && field('email', 'email', 'username', 254)}
               {register && <>
-                {field('first_name', 'text', 'given-name')}
-                {field('last_name', 'text', 'family-name')}
-                {field('email', 'email', 'email', 254)}
                 {audience === 'professional' ? <input type="hidden" name="role" value="professional" /> : (
                   <label className="block text-sm font-medium" htmlFor="role">Como deseja começar?
-                    <select className={inputClass} id="role" name="role" defaultValue="patient">
+                    <select className={inputClass} id="role" name="role" value={role} onChange={e => setRole(e.target.value)}>
                       <option value="patient">Quero atendimento para mim</option>
                       <option value="guardian">Sou responsável por um menor</option>
                     </select>
                     <span className="mt-2 block text-sm font-normal">Ser responsável não cria um cadastro de paciente para você. Contas de pacientes também podem cadastrar menores.</span>
                   </label>
                 )}
+                {audience === 'patient' && role === 'patient' ? <>
+                  {field('full_name', 'text', 'name')}
+                  <PatientFields />
+                </> : <>{field('first_name', 'text', 'given-name')}{field('last_name', 'text', 'family-name')}</>}
+                {field('email', 'email', 'email', 254)}
                 {audience === 'professional' && <p className="text-sm !text-foreground">Cadastro de profissional de psicologia.</p>}
                 {audience === 'professional' && <>
                   {field('crp', 'text', 'off', 20)}
@@ -178,7 +206,9 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
                   {field('approach', 'text', 'off')}
                 </>}
               </>}
-              {field('password', 'password', register ? 'new-password' : 'current-password', 128)}
+              {field('password', showPassword ? 'text' : 'password', register ? 'new-password' : 'current-password', 128)}
+              {register && field('confirmation', showPassword ? 'text' : 'password', 'new-password', 128)}
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} />Mostrar senha</label>
               {register && <p className="text-sm !text-foreground">Use pelo menos 8 caracteres. Evite senhas comuns, somente números ou parecidas com seus dados.</p>}
               <Button type="submit" className="min-h-11 w-full" disabled={busy}>
                 {busy ? 'Aguarde…' : register ? 'Criar conta' : 'Entrar'}
@@ -186,7 +216,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
             </fieldset>
           </form>
           <Button type="button" variant="link" className="mt-3 min-h-11 h-auto w-full whitespace-normal" disabled={busy}
-            onClick={() => { setRegister(!register); setError(''); setMessage('') }}>
+            onClick={() => { setRegister(!register); setShowPassword(false); setError(''); setMessage('') }}>
             {register ? 'Já tenho conta. Entrar' : 'Ainda não tenho conta. Cadastrar'}
           </Button>
         </>

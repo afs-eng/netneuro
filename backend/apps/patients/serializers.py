@@ -1,5 +1,8 @@
+import re
+
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from rest_framework import serializers
 
 from .models import GuardianProfile, Patient, Responsibility
@@ -16,6 +19,39 @@ class StrictInputSerializer(serializers.Serializer):
 
 def age_at(birth, today):
     return today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
+
+
+class PatientContactInput(StrictInputSerializer):
+    cpf = serializers.RegexField(r"^(?:[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})$",
+                                 write_only=True, max_length=14)
+    phone = serializers.CharField(max_length=24, write_only=True)
+
+    def validate_cpf(self, value):
+        digits = re.sub(r"\D", "", value)
+        for size in (9, 10):
+            total = sum(int(d) * (size + 1 - i) for i, d in enumerate(digits[:size]))
+            if len(set(digits)) == 1 or (total * 10 % 11) % 10 != int(digits[size]):
+                raise serializers.ValidationError("Confira os dígitos do CPF.")
+        return salted_hmac("netneuro.patient.cpf", digits, algorithm="sha256").hexdigest()
+
+    def validate_phone(self, value):
+        digits = re.sub(r"[ ()-]", "", value).removeprefix("+55")
+        if not re.fullmatch(r"[1-9][1-9](?:9[0-9]{8}|[2-5][0-9]{7})", digits):
+            raise serializers.ValidationError("Informe um telefone brasileiro com DDD.")
+        return "+55" + digits
+
+    def validate(self, attrs):
+        attrs["cpf_digest"] = attrs.pop("cpf")
+        return attrs
+
+
+class AdultRegistrationInput(PatientContactInput):
+    birth_date = serializers.DateField()
+
+    def validate_birth_date(self, value):
+        if not 18 <= age_at(value, timezone.localdate()) <= 125:
+            raise serializers.ValidationError("Confira a data. Cadastro para maiores de 18 anos.")
+        return value
 
 
 class GuardianInputSerializer(StrictInputSerializer):

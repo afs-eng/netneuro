@@ -2,7 +2,8 @@
 
 Incrementos iniciados em 08/12/2026. **Não é atendimento real liberado.** Reserva,
 gestão e adaptador PayPal Sandbox (pedido/captura/verificação/webhook) implementados;
-teste externo com conta PayPal, reembolso efetivo e provedor de vídeo ainda pendentes.
+o operador confirmou o primeiro recebimento Sandbox no fluxo anterior. Retestar o novo
+checkout na hospedagem. Reembolso efetivo e provedor de vídeo ainda pendentes.
 Não usar dinheiro nem informações reais. O QA local do adaptador usa transporte fictício.
 
 Atualização: usuário escolheu temporariamente **WhatsApp da própria profissional**,
@@ -12,8 +13,13 @@ isso não habilita reservas hospedadas. Pagamento usa apenas sandbox quando conf
 ## Contrato implementado
 
 - O paciente adulto escolhe horário no catálogo e entra em `/conta/consultas`.
-- Requer autocadastro adulto e vínculo ativo aceito pela profissional. Pedido de
-  encerramento bloqueia novas reservas/remarcações. Menores continuam bloqueados.
+- Requer cadastro adulto completo para iniciar a reserva. Não exige vínculo clínico.
+  Pedido de encerramento em curso e encerramento por decisão profissional impedem
+  novas reservas/remarcações com a mesma profissional. Menores continuam bloqueados.
+- `patients/0008_independent_booking` preserva as consultas antigas pelo vínculo original.
+  Novas reservas referenciam diretamente o paciente e a profissional. O banco exige
+  exatamente uma dessas formas. A profissional só acessa consultas após pagamento,
+  incluindo o histórico com reembolso solicitado. A reserva não libera prontuário.
 - A seleção por GET não grava reserva nem cria cobrança. O paciente aceita a versão
   `2026-12-08` das regras ao enviar a reserva autenticada com CSRF.
 - Até 15 minutos de reserva, limitada ao início da sessão. Repetir a mesma escolha
@@ -116,7 +122,7 @@ Retorno do checkout, comprovante ou relógio do navegador não autorizam confirm
 - Cancelamento pela profissional registra pedido de reembolso mesmo com menos de
   24 horas. Reagendamento após cancelamento precisa de tratamento financeiro futuro;
   não existe conversão automática em crédito nem nova cobrança neste incremento.
-- Remarcação: paciente, mesma profissional, vínculo ativo, sem pendência de análise,
+- Remarcação: paciente, mesma profissional elegível, sem pendência de análise,
   horário antigo e novo com ao menos 24 horas de antecedência. Transação garante o
   novo antes de substituir o antigo; falha preserva horário original e pagamento.
   Evento `rescheduled_from` preserva a data anterior.
@@ -163,7 +169,7 @@ e foi preservado. O modelo comercial continua o aprovado, não o SaaS da referê
   para análise. Revisão otimista e bloqueio de perfil suspenso preservados.
 - `POST /api/v1/me/consultations/{id}/contact/` com corpo vazio e CSRF: apenas
   participante autenticado, consulta paga/confirmada, sem análise pendente, antes do
-  fim previsto e com elegibilidade/vínculo atual válidos. Não é janela de entrada em
+  fim previsto e com participantes elegíveis. Não é janela de entrada em
   sala: o contato pode ser consultado desde a confirmação, não só no início previsto.
   Retorna apenas canal e telefone com `no-store`; número ausente retorna 503.
 - Paciente clica em Consultar WhatsApp e depois Abrir conversa (nova aba). O link
@@ -193,11 +199,11 @@ Com a API e frontend locais iniciados:
 
 1. Usar apenas paciente e profissional fictícios, com perfil aprovado/CRP conferido
    administrativamente, preferências e disponibilidade futura.
-2. Paciente completa autocadastro em Meus acompanhamentos e solicita o vínculo.
-3. Profissional aceita em Meus pacientes. Retornar ao catálogo e escolher horário.
-4. Login do paciente, revisão, aceite das regras e reserva em Minhas consultas.
-5. Configurar PayPal Sandbox conforme `deployment.md`. Preparar pagamento de teste,
-   abrir checkout externo, aprovar com Personal de sandbox, voltar e verificar.
+2. Escolher horário, cadastrar paciente adulto fictício ou entrar com conta existente.
+3. Em homologação, autorizar os IDs de teste. Completar campos faltantes no resumo.
+4. Aceitar regras e clicar em Pagar. Conferir que a reserva não aparece para a profissional.
+5. Com PayPal Sandbox configurado conforme `deployment.md`, aprovar com Personal de teste.
+   O retorno dispara verificação no servidor; se necessário usar Verificar pagamento.
    Sem configuração, haverá erro explícito, nunca aprovação simulada.
 6. Conferir confirmação nas duas áreas e consultar WhatsApp. Abrir conversa não é
    comprovação de presença; não há vídeo interno ou QR Code Pix.

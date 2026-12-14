@@ -7,6 +7,8 @@ from django.db.models import Value
 from django.db.models.functions import Lower, Trim
 from rest_framework import serializers
 
+from apps.patients.models import Patient
+from apps.patients.serializers import AdultRegistrationInput
 from apps.professionals.models import Professional
 
 from .models import User
@@ -20,6 +22,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
+    patient = AdultRegistrationInput(required=False, write_only=True)
     password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
     email = serializers.EmailField(max_length=254)
     first_name = serializers.CharField(max_length=150)
@@ -32,7 +35,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ("username", "password", "first_name", "last_name", "email", "role",
-                  "crp", "specialty", "approach")
+                  "crp", "specialty", "approach", "patient")
         # Compatibilidade temporária com o frontend anterior. Novos formulários omitem username.
         extra_kwargs = {"username": {"required": False}}
 
@@ -58,6 +61,11 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         professional_fields = ("crp", "specialty", "approach")
+        if "patient" in attrs:
+            if attrs["role"] != User.Role.PATIENT:
+                raise serializers.ValidationError("Dados exclusivos de paciente adulto.")
+            if len(f"{attrs['first_name']} {attrs['last_name']}") > 150:
+                raise serializers.ValidationError({"first_name": "Nome completo muito longo."})
         if attrs["role"] == User.Role.PROFESSIONAL:
             errors = {field: "Campo obrigatório para profissionais."
                       for field in professional_fields if not attrs.get(field)}
@@ -68,7 +76,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
         elif any(field in attrs for field in professional_fields):
             raise serializers.ValidationError("Dados profissionais exigem perfil de profissional.")
         user = User(**{key: value for key, value in attrs.items()
-                      if key not in (*professional_fields, "password")})
+                      if key not in (*professional_fields, "password", "patient")})
         try:
             validate_password(attrs["password"], user)
         except ValidationError as error:
@@ -77,12 +85,15 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
+        patient_data = validated_data.pop("patient", None)
         professional_data = {
             field: validated_data.pop(field) for field in ("crp", "specialty", "approach")
             if field in validated_data
         }
         validated_data.setdefault("username", f"account_{uuid.uuid4().hex}")
         user = User.objects.create_user(**validated_data)
+        if patient_data:
+            Patient.objects.create(account=user, full_name=user.get_full_name(), **patient_data)
         if user.role == User.Role.PROFESSIONAL:
             Professional.objects.create(
                 user=user, display_name=user.get_full_name(), **professional_data

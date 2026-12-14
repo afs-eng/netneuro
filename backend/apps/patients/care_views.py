@@ -1,7 +1,7 @@
 """Vínculos de autocadastro adulto; não oferece leitura de prontuário ou cadastro global."""
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from apps.professionals.models import Professional
 
 from .models import CareEvent, CareRelationship, Patient
-from .serializers import StrictInputSerializer, age_at
+from .serializers import AdultRegistrationInput, PatientContactInput, StrictInputSerializer, age_at
 
 
 class Conflict(APIException):
@@ -48,9 +48,14 @@ class AdultInput(StrictInputSerializer):
 
 
 class AdultOutput(serializers.ModelSerializer):
+    registration_complete = serializers.SerializerMethodField()
+
+    def get_registration_complete(self, obj):
+        return bool(obj.cpf_digest and obj.phone)
+
     class Meta:
         model = Patient
-        fields = ("full_name", "birth_date", "created_at")
+        fields = ("full_name", "birth_date", "created_at", "registration_complete")
 
 
 class RequestInput(StrictInputSerializer):
@@ -74,8 +79,9 @@ class RelationshipOutput(serializers.ModelSerializer):
 
     class Meta:
         model = CareRelationship
-        fields = ("id", "patient_name", "professional_name", "status", "created_at",
-                  "activated_at", "closure_requested_at", "closed_at", "closure_reason", "events")
+        fields = ("id", "patient_name", "professional_id", "professional_name", "status",
+                  "created_at", "activated_at", "closure_requested_at", "closed_at",
+                  "closure_reason", "events")
 
 
 def eligible(profile):
@@ -90,6 +96,30 @@ class AdultProfileView(APIView):
     def get(self, request):
         profile = Patient.objects.filter(account=request.user).first()
         return Response({"profile": AdultOutput(profile).data if profile else None})
+
+    def patch(self, request):
+        try:
+            with transaction.atomic():
+                user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+                profile = Patient.objects.select_for_update().filter(account=user).first()
+                if profile and profile.cpf_digest:
+                    raise Conflict("Cadastro já concluído. Atualize a página.")
+                form = PatientContactInput if profile else AdultRegistrationInput
+                serializer = form(data=request.data)
+                serializer.is_valid(raise_exception=True)
+                if profile:
+                    profile.cpf_digest = serializer.validated_data["cpf_digest"]
+                    profile.phone = serializer.validated_data["phone"]
+                    profile.save(update_fields=["cpf_digest", "phone"])
+                else:
+                    name = user.get_full_name()
+                    if not name or len(name) > 150:
+                        raise Conflict("Solicite a atualização do nome da conta ao suporte.")
+                    profile = Patient.objects.create(account=user, full_name=name,
+                                                     **serializer.validated_data)
+        except IntegrityError:
+            raise Conflict("Não foi possível concluir o cadastro. Confira seus dados.") from None
+        return Response(AdultOutput(profile).data)
 
     @transaction.atomic
     def post(self, request):

@@ -15,6 +15,7 @@ type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
 const labels: Record<string, string> = {
+  cpf: 'CPF', phone: 'Telefone',
   username: 'Nome de usuário', password: 'Senha', first_name: 'Nome', last_name: 'Sobrenome',
   email: 'E-mail', role: 'Perfil', crp: 'CRP', specialty: 'Especialidade', approach: 'Abordagem',
   display_name: 'Nome público', bio: 'Apresentação', revision: 'Versão',

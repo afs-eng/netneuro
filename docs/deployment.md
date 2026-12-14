@@ -146,8 +146,8 @@ banco ou serviço. Preservar `bd-netneuro`, as contas existentes e a conexão at
    mantendo `DJANGO_DEBUG=false` e `DJANGO_TRUST_PROXY_SSL_HEADER=true`.
    Salvar/reimplantar a API e conferir readiness. Configuração incompleta ou
    insegura impede inicialização, sem imprimir os valores das credenciais.
-7. Executar pelo domínio da Vercel: login, vínculo ativo aceito, reserva, preparar
-   checkout, aprovação com Personal de Sandbox, retorno e Verificar pagamento.
+7. Executar pelo domínio da Vercel: cadastro adulto completo, primeira consulta sem
+   vínculo prévio, pagamento com Personal de Sandbox e verificação automática no retorno.
    Conferir uma única consulta/recebimento e contato após confirmação. Testar
    abandono, repetição, expiração, webhook e uma conta fora da allowlist.
    Não registrar senhas, cookies, HAR ou payloads PayPal no relatório de QA.

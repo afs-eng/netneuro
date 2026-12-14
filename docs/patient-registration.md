@@ -1,4 +1,22 @@
-# Cadastro inicial de responsáveis e menores
+# Cadastro de pacientes, responsáveis e menores
+
+## Cadastro único de paciente adulto
+
+O formulário de paciente envia nome, sobrenome, e-mail, senha e `patient` com
+`birth_date`, `cpf` e `phone`. Conta e perfil são criados na mesma transação.
+O navegador efetua login em uma segunda requisição e preserva a escolha de horário.
+Clientes antigos podem criar só a conta; para pagar, devem completar o perfil no
+checkout via `PATCH /api/v1/me/patient/`. Se houver perfil, enviar apenas CPF e
+telefone. O servidor não permite substituir dados já cadastrados por esse endpoint.
+
+CPF: validação de dígitos e unicidade por HMAC-SHA256 usando a chave do Django,
+sem guardar o número original. Planejar a continuidade da deduplicação antes de
+rotacionar essa chave. O telefone fica no perfil privado em formato +55. A API
+retorna `registration_complete` sem CPF, hash ou telefone. Não comprova titularidade.
+Em homologação usar somente dados fictícios. Não há autorização automática de novos
+usuários na lista do Sandbox.
+
+## Responsáveis e menores
 
 Incremento aprovado e implementado em desenvolvimento em 07/12/2026. Não libera operação com dados reais, atendimento, acesso clínico ou verificação de identidade.
 

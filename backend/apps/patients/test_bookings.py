@@ -23,6 +23,7 @@ class BookingTests(APITestCase):
         self.user = get_user_model().objects.create_user(username="booking-patient")
         self.patient = Patient.objects.create(
             account=self.user, full_name="Paciente sintético", birth_date="1990-01-01",
+            cpf_digest="a" * 64, phone="+5511999990000",
         )
         self.professional = professional("booking-professional")
         self.link = CareRelationship.objects.create(
@@ -79,21 +80,47 @@ class BookingTests(APITestCase):
         slots = self.client.get(url).data["days"][0]["slots"]
         self.assertIn(self.start.isoformat(), [item["starts_at"] for item in slots])
 
-    def test_missing_relationship_guides_patient_without_creating_reservation(self):
-        other = professional("another-professional")
-        response = self.reserve(professional=other.pk)
-        self.assertEqual(response.status_code, 404)
-        self.assertIn("Solicite acompanhamento", response.data["detail"])
+    def test_first_paid_visit_does_not_grant_clinical_access(self):
+        self.link.delete()
+        row = self.paid()
+        self.assertFalse(CareRelationship.objects.exists())
+        self.client.force_authenticate(self.professional.user)
+        self.assertEqual(self.client.get(self.url).data["results"][0]["id"], row.pk)
+
+    def test_legacy_reservation_still_blocks_capacity_and_is_reused(self):
+        pk = self.reserve().data["id"]
+        Consultation.objects.filter(pk=pk).update(
+            relationship=self.link, direct_patient=None, direct_professional=None,
+        )
+        self.assertEqual(self.reserve().data["id"], pk)
+        self.assertEqual(self.client.get(self.url).data["count"], 1)
+
+    def test_incomplete_registration_blocks_checkout(self):
+        self.patient.cpf_digest = None
+        self.patient.save()
+        self.assertEqual(self.reserve().status_code, 400)
         self.assertFalse(Consultation.objects.exists())
 
-    def test_needs_accepted_adult_relationship_and_cannot_inject_financial_fields(self):
+    def test_professional_closure_blocks_first_booking_and_late_confirmation(self):
+        row = Consultation.objects.get(pk=self.reserve().data["id"])
+        self.link.status = "closed"
+        self.link.closed_at = timezone.now()
+        self.link.closure_reason = "professional_decision"
+        self.link.save()
+        self.assertEqual(self.reserve().status_code, 409)
+        receipt = apply_verified_payment(
+            checkout_reference=row.checkout_reference, provider="synthetic-test",
+            payment_id="blocked", amount_cents=10000, currency="BRL", paid_at=timezone.now(),
+        )
+        self.assertEqual(receipt.result, "review")
+        self.client.force_authenticate(self.professional.user)
+        self.assertEqual(self.client.get(self.url).data["count"], 0)
+
+    def test_pending_relationship_does_not_block_or_allow_financial_injection(self):
         self.link.status = "pending"
         self.link.activated_at = None
         self.link.save()
-        self.assertEqual(self.reserve().status_code, 409)
-        self.link.status = "active"
-        self.link.activated_at = timezone.now()
-        self.link.save()
+        self.assertEqual(self.reserve().status_code, 201)
         for field in ("amount_cents", "status", "patient", "professional_cents"):
             self.assertEqual(self.reserve(**{field: 1}).status_code, 400)
         self.assertEqual(self.reserve(policy_version="unapproved").status_code, 400)
@@ -115,8 +142,8 @@ class BookingTests(APITestCase):
                               (403, 404))
         self.client.force_authenticate(self.professional.user)
         data = self.client.get(self.url).data
-        self.assertEqual(data["count"], 1)
-        self.assertEqual(data["results"][0]["id"], pk)
+        self.assertEqual(data["count"], 0)
+        self.assertEqual(self.client.get(f"{self.url}{pk}/").status_code, 404)
 
     @override_settings(BOOKINGS_ENABLED=False)
     def test_unfinished_module_is_blocked_on_hosted_environment(self):
@@ -354,6 +381,7 @@ class BookingConcurrencyTests(TransactionTestCase):
         other = get_user_model().objects.create_user(username="booking-race-other")
         patient = Patient.objects.create(
             account=other, full_name="Outro paciente sintético", birth_date="1990-01-01",
+            cpf_digest="b" * 64, phone="+5511999990001",
         )
         CareRelationship.objects.create(
             patient=patient, professional=self.professional, status="active",

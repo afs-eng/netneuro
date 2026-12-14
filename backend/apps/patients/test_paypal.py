@@ -62,6 +62,7 @@ class PayPalTests(APITestCase):
 
     @patch("apps.patients.paypal.PayPalClient.request")
     def test_checkout_capture_and_repeated_verification(self, request):
+        self.link.delete()
         request.side_effect = lambda *args, **kwargs: self.response
         row = self.start_checkout()
         row.refresh_from_db()
@@ -75,6 +76,10 @@ class PayPalTests(APITestCase):
         self.assertEqual(self.client.post(url, {}).status_code, 200)
         self.assertEqual(PaymentReceipt.objects.count(), 1)
         self.assertEqual(self.client.post(url, {"status": "COMPLETED"}).status_code, 400)
+        self.client.force_authenticate(self.professional.user)
+        self.assertEqual(self.client.get(self.url).data["count"], 1)
+        self.assertEqual(self.client.get("/api/v1/me/professional/care-relationships/")
+                         .data["count"], 0)
 
     @patch("apps.patients.paypal.PayPalClient.request")
     def test_capture_is_server_side_and_uses_stable_idempotency_key(self, request):

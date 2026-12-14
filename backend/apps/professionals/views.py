@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.patients.bookings import occupied
+from apps.patients.models import Consultation
 
 from .availability import BRASILIA, public_availability
 from .availability_serializers import AvailabilityRangeSerializer, AvailabilityScheduleSerializer
@@ -52,7 +53,7 @@ class ProfessionalViewSet(viewsets.ReadOnlyModelViewSet):
         start = datetime.combine(query.validated_data["start"], time.min, BRASILIA)
         end = datetime.combine(query.validated_data["end"] + timedelta(days=1), time.min, BRASILIA)
         busy = list(occupied().filter(
-            relationship__professional=profile, starts_at__lt=end, blocked_until__gt=start,
+            Consultation.for_professional(profile), starts_at__lt=end, blocked_until__gt=start,
         ).values_list(
             "starts_at", "blocked_until",
         ))

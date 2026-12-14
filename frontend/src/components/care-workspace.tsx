@@ -8,7 +8,7 @@ import { requestSession, responseError } from '@/lib/session-api'
 export type CareProfessional = { id: number; display_name: string }
 type Profile = { full_name: string; birth_date: string }
 type CareLink = {
-  id: number; patient_name: string; professional_name: string
+  id: number; patient_name: string; professional_id: number; professional_name: string
   status: 'pending' | 'active' | 'closed' | 'withdrawn'
   closure_requested_at: string | null; closed_at: string | null
   closure_reason: 'patient_request' | 'professional_decision' | ''
@@ -98,7 +98,7 @@ export function CareWorkspace({ audience, professional }: {
 
   return <section className="my-6 min-w-0 space-y-5" aria-labelledby="care-title" aria-busy={loading || busy}>
     <h2 id="care-title" className="text-xl font-semibold">{audience === 'professional' ? 'Meus pacientes e solicitações' : 'Meus acompanhamentos'}</h2>
-    <p className="text-sm !text-foreground">Solicitar não reserva consulta nem inicia cobrança. O vínculo só é ativado após aceite profissional. Atendimento online ainda não está disponível; rascunhos clínicos são exclusivos do desenvolvimento e de dados fictícios.</p>
+    <p className="text-sm !text-foreground">O acompanhamento clínico começa após o aceite profissional. Você pode agendar a primeira consulta pelo catálogo sem solicitar acompanhamento.</p>
     <div ref={feedback} tabIndex={-1}>
       {error && <p role="alert" className="!text-destructive">{error}</p>}
       {message && <p role="status">{message}</p>}
@@ -117,7 +117,7 @@ export function CareWorkspace({ audience, professional }: {
             <Button type="submit" disabled={busy}>Salvar meu cadastro</Button>
           </fieldset>
         </form> : <p className="break-words">Cadastro de paciente: <strong>{profile.full_name}</strong> · Dados autodeclarados.</p>}
-        {professional ? <div>
+        {professional && !records.results.some(link => link.professional_id === professional.id) ? <div>
           <h3 className="break-words font-semibold">Solicitar acompanhamento com {professional.display_name}</h3>
           <p className="text-sm">Ao solicitar, você compartilha seu nome com esta profissional para análise do pedido. Não envie informações clínicas neste fluxo.</p>
           <Button className="mt-3 h-auto min-h-11 whitespace-normal" disabled={busy || !profile} onClick={() => void mutate('/api/v1/me/care-relationships/', { professional: professional.id }, 'Solicitação enviada. Aguarde o aceite da profissional.')}>Confirmar solicitação de acompanhamento</Button>

@@ -11,7 +11,7 @@ from rest_framework.response import Response
 
 from . import bookings, paypal
 from .care_views import Conflict
-from .models import Consultation, ConsultationEvent
+from .models import CareRelationship, Consultation, ConsultationEvent
 from .serializers import StrictInputSerializer
 
 
@@ -47,9 +47,9 @@ class EventOutput(serializers.ModelSerializer):
 
 
 class ConsultationOutput(serializers.ModelSerializer):
-    professional_name = serializers.CharField(source="relationship.professional.display_name")
-    professional_id = serializers.IntegerField(source="relationship.professional_id")
-    patient_name = serializers.CharField(source="relationship.patient.full_name")
+    professional_name = serializers.CharField(source="professional.display_name")
+    professional_id = serializers.IntegerField(source="professional.pk")
+    patient_name = serializers.CharField(source="patient.full_name")
     status = serializers.SerializerMethodField()
     events = EventOutput(many=True, read_only=True)
     paypal_checkout_started = serializers.SerializerMethodField()
@@ -86,9 +86,13 @@ class ConsultationListView(generics.ListAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        scope = (Q(relationship__patient__account=user) if user.role == "patient"
-                 else Q(relationship__professional__user=user))
+        if user.role == "patient":
+            scope = Q(direct_patient__account=user) | Q(relationship__patient__account=user)
+        else:
+            scope = (Q(direct_professional__user=user) | Q(relationship__professional__user=user))
+            scope &= Q(payment_status__in=["paid", "refund_requested"]) & ~Q(status="reserved")
         return Consultation.objects.filter(scope).select_related(
+            "direct_patient", "direct_professional",
             "relationship__patient", "relationship__professional", "paypalsandboxorder",
         ).prefetch_related("events")
 
@@ -115,11 +119,11 @@ class ConsultationActionView(ConsultationListView):
     http_method_names = ["post", "options"]
 
     def post(self, request, pk):
-        row = get_object_or_404(self.get_queryset(), pk=pk)
         professional = request.user.role == "professional"
         if (self.action == "outcome" and not professional
                 or self.action in ("reschedule", "checkout", "verify-payment") and professional):
             raise PermissionDenied("Esta operação não está disponível para seu perfil.")
+        row = get_object_or_404(self.get_queryset(), pk=pk)
         input_type = {"reschedule": RescheduleInput, "outcome": OutcomeInput,
                       "checkout": StrictInputSerializer, "room": StrictInputSerializer,
                       "contact": StrictInputSerializer, "verify-payment": StrictInputSerializer}
@@ -133,9 +137,8 @@ class ConsultationActionView(ConsultationListView):
                     or row.needs_review or timezone.now() >= row.ends_at):
                 raise Conflict("Contato disponível apenas para consulta paga, confirmada, "
                                "sem pendências e ainda não encerrada.")
-            link = row.relationship
-            bookings.require_eligible(link.patient, link.professional, link)
-            phone = link.professional.whatsapp_phone
+            check_participants(row)
+            phone = row.professional.whatsapp_phone
             if not phone:
                 raise IntegrationPending("A profissional ainda não cadastrou o WhatsApp "
                                          "para atendimento.")
@@ -147,8 +150,7 @@ class ConsultationActionView(ConsultationListView):
         if self.action == "room":
             if row.status != "confirmed" or row.payment_status != "paid":
                 raise Conflict("Somente uma consulta confirmada pode ter sala de atendimento.")
-            link = row.relationship
-            bookings.require_eligible(link.patient, link.professional, link)
+            check_participants(row)
             # Sem URL compartilhada/pública como substituto de autorização.
             raise IntegrationPending("Provedor de vídeo não configurado. Nenhuma sala criada.")
         if self.action == "outcome":
@@ -158,3 +160,10 @@ class ConsultationActionView(ConsultationListView):
                 row, request.user, data["revision"], self.action, data.get("starts_at"),
             )
         return Response(ConsultationOutput(row).data)
+
+
+def check_participants(row):
+    link = CareRelationship.objects.filter(
+        patient=row.patient, professional=row.professional,
+    ).first()
+    bookings.require_eligible(row.patient, row.professional, link)

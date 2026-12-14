@@ -9,7 +9,6 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -45,14 +44,9 @@ def lock_context(patient_id, professional_id):
         Professional.objects.select_for_update(of=("self",)).select_related("user"),
         pk=professional_id,
     )
-    try:
-        link = get_object_or_404(
-            CareRelationship.objects.select_for_update(), patient=patient, professional=profile,
-        )
-    except Http404:
-        raise NotFound(
-            "Solicite acompanhamento com esta psicóloga e aguarde o aceite antes de reservar."
-        ) from None
+    link = CareRelationship.objects.select_for_update().filter(
+        patient=patient, professional=profile,
+    ).first()
     return patient, profile, link
 
 
@@ -72,8 +66,9 @@ def require_eligible(patient, profile, link):
             or patient.account.role != "patient"
             or age_at(patient.birth_date, today_in_brasilia()) < 18):
         raise PermissionDenied("Este fluxo requer autocadastro de paciente adulto.")
-    if link.status != "active" or link.closure_requested_at:
-        raise Conflict("Solicite acompanhamento e aguarde o aceite profissional antes de reservar.")
+    if link and (link.closure_reason == "professional_decision"
+                 or (link.status == "active" and link.closure_requested_at)):
+        raise Conflict("Agendamento indisponível com esta profissional. Procure o suporte.")
 
 
 def slot_interval(profile, starts_at):
@@ -92,10 +87,10 @@ def slot_interval(profile, starts_at):
 
 def require_capacity(patient, profile, starts_at, ends_at, blocked_until, exclude=None):
     rows = occupied().exclude(pk=exclude)
-    if rows.filter(relationship__professional=profile,
+    if rows.filter(Consultation.for_professional(profile),
                    starts_at__lt=blocked_until, blocked_until__gt=starts_at).exists():
         raise Conflict("O horário já está reservado. Escolha outro horário.")
-    if rows.filter(relationship__patient=patient,
+    if rows.filter(Consultation.for_patient(patient),
                    starts_at__lt=ends_at, ends_at__gt=starts_at).exists():
         raise Conflict("Você já possui uma reserva ou consulta neste período.")
 
@@ -103,20 +98,21 @@ def require_capacity(patient, profile, starts_at, ends_at, blocked_until, exclud
 @transaction.atomic
 def reserve(user, professional_id, starts_at):
     patient = Patient.objects.filter(account=user).first()
-    if patient is None:
-        raise ValidationError("Complete seu autocadastro adulto em Meus acompanhamentos.")
+    if patient is None or not patient.cpf_digest or not patient.phone:
+        raise ValidationError("Complete os dados do paciente antes de pagar.")
     patient, profile, link = lock_context(patient.pk, professional_id)
     require_eligible(patient, profile, link)
-    existing = occupied().filter(relationship__patient=patient, status="reserved").first()
+    existing = occupied().filter(Consultation.for_patient(patient), status="reserved").first()
     if existing:
-        if existing.relationship_id == link.pk and existing.starts_at == starts_at:
+        if existing.professional.pk == profile.pk and existing.starts_at == starts_at:
             return existing, False
         raise Conflict("Cancele sua reserva pendente ou aguarde a expiração para escolher outra.")
     end, blocked = slot_interval(profile, starts_at)
     require_capacity(patient, profile, starts_at, end, blocked)
     now = timezone.now()
     consultation = Consultation.objects.create(
-        relationship=link, starts_at=starts_at, ends_at=end, blocked_until=blocked,
+        direct_patient=patient, direct_professional=profile,
+        starts_at=starts_at, ends_at=end, blocked_until=blocked,
         expires_at=min(now + timedelta(minutes=15), starts_at), policy_version=POLICY_VERSION,
     )
     event(consultation, "reserved", user)
@@ -124,8 +120,7 @@ def reserve(user, professional_id, starts_at):
 
 
 def lock_consultation(consultation):
-    link = consultation.relationship
-    patient, profile, link = lock_context(link.patient_id, link.professional_id)
+    patient, profile, link = lock_context(consultation.patient.pk, consultation.professional.pk)
     row = Consultation.objects.select_for_update().get(pk=consultation.pk)
     return row, patient, profile, link
 
