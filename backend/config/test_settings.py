@@ -5,7 +5,6 @@ import os
 os.environ["DJANGO_DEBUG"] = "true"
 os.environ["NETNEURO_SKIP_DOTENV"] = "true"
 os.environ["NETNEURO_HOMOLOGATION"] = "false"
-os.environ["SANDBOX_TEST_USER_IDS"] = ""
 os.environ["DJANGO_SECRET_KEY"] = "dev-only-isolated-test-secret"
 os.environ["DATABASE_URL"] = "postgres://unused:unused@localhost/unused"
 

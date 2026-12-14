@@ -79,8 +79,8 @@ no checkout externo e somente cadastros fictícios na aplicação.
 Configuração e roteiro do teste externo: `docs/deployment.md`, seção PayPal.
 Homologação hospedada agora possui opt-in `NETNEURO_HOMOLOGATION=true`, mantendo
 DEBUG desativado e prontuário bloqueado. Requer credenciais completas, webhook,
-origem HTTPS confiável e allowlist `SANDBOX_TEST_USER_IDS` para ambos os usuários
-fictícios. Não foi ativada no Render. O roteiro hospedado prevalece sobre as
+origem HTTPS confiável e contas fictícias. Todos os pacientes adultos com cadastro
+completo e profissionais aprovadas podem testar sem lista de IDs. O roteiro hospedado prevalece sobre as
 referências históricas a `BOOKINGS_ENABLED = DEBUG` e testes somente locais.
 Migração aditiva `patients/0007`, gerada pelo Django. Não foi aplicada a bancos
 persistentes existentes ou remotos pelo agente. Tests/QA não provam comunicação

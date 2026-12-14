@@ -134,7 +134,7 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
       <h3 id="work-title" className="!text-lg">Seu espaço de trabalho</h3>
       <p className="text-sm !text-foreground">Esta área está sendo construída. Nenhum atendimento real pode ser realizado por aqui ainda.</p>
       <ul className="space-y-3 text-sm">
-        <li><strong>Reservas de consulta</strong> — em Minhas consultas, para contas de teste autorizadas e PayPal Sandbox configurado; sem recebimentos reais.</li>
+        <li><strong>Minhas consultas</strong> — os agendamentos aparecem após a confirmação do pagamento de teste pelo PayPal Sandbox.</li>
         <li><strong>Contato para atendimento</strong> — WhatsApp privado da profissional em consultas de teste confirmadas; chamada manual fora da plataforma, sem sala integrada.</li>
         <li><strong>Prontuário</strong> — rascunhos, finalização interna e adendos para vínculos adultos autorizados, somente em desenvolvimento; documentos ainda pendentes. O vínculo não libera registros de outras profissionais.</li>
         <li><strong>Notas fiscais e repasses</strong> — integração financeira pendente.</li>

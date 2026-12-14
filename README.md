@@ -8,15 +8,15 @@ Para preparar uma **homologação temporária gratuita** na Vercel e no Render, 
 
 ## Stack
 
-Homologação hospedada PayPal Sandbox preparada com opt-in e contas fictícias
-autorizadas, sem liberar prontuário remoto ou dinheiro real. Ainda não ativada:
+Homologação hospedada PayPal Sandbox para todos os pacientes adultos com cadastro
+completo e profissionais aprovadas, sem lista de IDs. Use dados fictícios:
 [ordem de publicação e configuração](docs/deployment.md#4-ativar-homologação-paypal-nos-serviços-existentes).
 Backup/restauração do banco existente precisam ser confirmados antes do push que
 executará migrações. Este modo amplia a restrição histórica de reservas somente locais.
 
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
 
-O [núcleo de reservas e consultas adultas](docs/consultations.md) adiciona escolha de horário, reserva temporária, listagens dos participantes, cancelamento, remarcação e desfechos **somente para testes locais**. Adaptador PayPal Sandbox implementa pedido, captura, verificação e webhook; ainda não validado externamente com a conta PayPal. Testes usam transporte/recibos sintéticos. Não há Pix, reembolso efetivo ou videochamada integrada. `BOOKINGS_ENABLED = DEBUG` bloqueia este incremento na hospedagem pública; não é atendimento real completo.
+O [núcleo de reservas e consultas adultas](docs/consultations.md) permite escolher horário, reservar, cancelar e remarcar em desenvolvimento e homologação. A confirmação exige pagamento de teste pelo PayPal Sandbox. Não há dinheiro real, Pix, reembolso efetivo ou videochamada integrada.
 
 Atendimento de teste por WhatsApp: em consultas pagas e confirmadas, o acesso abre 10 minutos antes e termina no fim previsto. O paciente pode iniciar a conversa ou autorizar a profissional a acessar seu telefone naquela consulta. A chamada é manual e não comprova presença. [Contrato e limites](docs/consultations.md#contato-externo-pelo-whatsapp).
 

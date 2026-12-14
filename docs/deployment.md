@@ -137,11 +137,9 @@ banco ou serviço. Preservar `bd-netneuro`, as contas existentes e a conexão at
    `PAYPAL_SANDBOX_RETURN_ORIGIN=https://netneuro-six.vercel.app` e conferir essa
    origem exata em `DJANGO_CSRF_TRUSTED_ORIGINS`. Confirmar o domínio atual antes
    de salvar. Não configurar credenciais PayPal na Vercel.
-5. Identificar no Admin os IDs dos **usuários** fictícios paciente e profissional
-   (não IDs de perfil, paciente ou consulta). Em `SANDBOX_TEST_USER_IDS`, colocar
-   os dois IDs separados por vírgula. Não usar contas com informações reais nem
-   transformar contas comuns em staff como atalho. Novos cadastros não são
-   autorizados automaticamente a reservar/pagar.
+5. Usar contas fictícias de paciente adulto e profissional aprovada com agenda.
+   A nova API aceita contas novas e existentes sem configurar IDs. A variável
+   `SANDBOX_TEST_USER_IDS` é ignorada e pode ser removida após atualizar a API.
 6. Só com esses requisitos completos, definir `NETNEURO_HOMOLOGATION=true`,
    mantendo `DJANGO_DEBUG=false` e `DJANGO_TRUST_PROXY_SSL_HEADER=true`.
    Salvar/reimplantar a API e conferir readiness. Configuração incompleta ou
@@ -149,12 +147,11 @@ banco ou serviço. Preservar `bd-netneuro`, as contas existentes e a conexão at
 7. Executar pelo domínio da Vercel: cadastro adulto completo, primeira consulta sem
    vínculo prévio, pagamento com Personal de Sandbox e verificação automática no retorno.
    Conferir uma única consulta/recebimento e contato após confirmação. Testar
-   abandono, repetição, expiração, webhook e uma conta fora da allowlist.
+   abandono, repetição, expiração, webhook e isolamento entre duas contas.
    Não registrar senhas, cookies, HAR ou payloads PayPal no relatório de QA.
 
-O modo habilita somente as reservas para testers: prontuário remoto continua
-respondendo 404, sem opção de liberação por variável. APIs de consulta exigem
-participante autorizado; criação/captura exige também profissional na allowlist.
+O prontuário remoto continua respondendo 404. Cada participante só acessa
+suas próprias consultas; criação e captura exigem profissional elegível.
 O adaptador tem host Sandbox fixo e não possui seleção Live. Cancelamentos não
 executam estorno. A migração futura para plano pago é uma decisão de infraestrutura,
 não autoriza dinheiro real, dados clínicos nem troca de provedor.

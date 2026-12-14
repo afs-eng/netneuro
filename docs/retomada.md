@@ -76,8 +76,8 @@ Preparado opt-in `NETNEURO_HOMOLOGATION` com `DJANGO_DEBUG=false`, credenciais
 Sandbox completas (incluindo webhook), origem HTTPS exata em CSRF e proxy seguro.
 `BOOKINGS_ENABLED = DEBUG or NETNEURO_HOMOLOGATION`; referências abaixo à expressão
 antiga são históricas. `CLINICAL_DRAFTS_ENABLED = DEBUG` permanece inalterado.
-Allowlist `SANDBOX_TEST_USER_IDS` exige IDs dos usuários fictícios paciente E
-profissional, sem autorização automática para staff/novos cadastros. Configuração
+Removida a lista de IDs na versão local: pacientes adultos com cadastro completo e
+profissionais aprovadas podem testar com contas novas ou existentes. Configuração
 incompleta impede inicialização com erro sanitizado. Novos testes em
 `test_hosted_sandbox.py` e `test_security_settings.py`; Blueprint lista variáveis,
 mas não modifica serviço manual existente. Roteiro em `docs/deployment.md`, seção 4.

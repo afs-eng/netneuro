@@ -95,7 +95,6 @@ class ConsultationListView(generics.ListAPIView):
             raise IntegrationPending("Agendamento de teste não habilitado neste ambiente.")
         if request.user.role not in ("patient", "professional") or not request.user.is_active:
             raise PermissionDenied("Este fluxo é exclusivo para paciente adulto e profissional.")
-        bookings.require_test_account(request.user)
 
     def get_queryset(self):
         user = self.request.user

@@ -6,7 +6,6 @@ O lock da profissional é compartilhado com a edição da disponibilidade.
 
 from datetime import datetime, timedelta
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -51,16 +50,7 @@ def lock_context(patient_id, professional_id):
     return patient, profile, link
 
 
-def require_test_account(user):
-    if settings.NETNEURO_HOMOLOGATION and (
-        user is None or user.pk not in settings.SANDBOX_TEST_USER_IDS
-    ):
-        raise PermissionDenied("Homologação restrita a contas de teste autorizadas.")
-
-
 def require_eligible(patient, profile, link):
-    require_test_account(patient.account)
-    require_test_account(profile.user)
     if not eligible(profile):
         raise NotFound("Profissional não disponível para agendamento.")
     if (patient.account_id is None or not patient.account.is_active

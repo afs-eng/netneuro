@@ -27,16 +27,8 @@ DEBUG = env("DJANGO_DEBUG")
 # Incremento de rascunhos com dados sintéticos. Sem opção de ativação por env em produção.
 # Remover este bloqueio exige conclusão dos requisitos clínicos e operacionais aprovados.
 CLINICAL_DRAFTS_ENABLED = DEBUG
-# Homologação opt-in, exclusivamente sandbox e restrita a contas fictícias autorizadas.
+# Homologação opt-in, exclusivamente sandbox, para todas as contas elegíveis.
 NETNEURO_HOMOLOGATION = env.bool("NETNEURO_HOMOLOGATION", default=False)
-try:
-    SANDBOX_TEST_USER_IDS = frozenset(int(value) for value in env.list(
-        "SANDBOX_TEST_USER_IDS", default=[],
-    ))
-    if any(value <= 0 for value in SANDBOX_TEST_USER_IDS):
-        raise ValueError
-except ValueError:
-    raise ImproperlyConfigured("SANDBOX_TEST_USER_IDS deve conter IDs positivos.") from None
 BOOKINGS_ENABLED = DEBUG or NETNEURO_HOMOLOGATION
 # Credenciais REST de teste do adaptador PayPal. Nunca selecionar Live.
 # Ausência não impede iniciar a API; presença não habilita reservas ou produção.
@@ -171,7 +163,6 @@ if NETNEURO_HOMOLOGATION:
         "PAYPAL_SANDBOX_CLIENT_SECRET": PAYPAL_SANDBOX_CLIENT_SECRET,
         "PAYPAL_SANDBOX_MERCHANT_ID": PAYPAL_SANDBOX_MERCHANT_ID,
         "PAYPAL_SANDBOX_WEBHOOK_ID": PAYPAL_SANDBOX_WEBHOOK_ID,
-        "SANDBOX_TEST_USER_IDS": SANDBOX_TEST_USER_IDS,
     }
     missing = [name for name, value in required.items() if not value]
     if missing:

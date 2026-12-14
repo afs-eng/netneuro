@@ -160,7 +160,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
             {patientSection === 'overview' && <>
             <p className="!text-foreground">Sua conta está ativa. Explore o catálogo para conhecer as profissionais.</p>
             <Link href="/psicologas" className="inline-flex min-h-11 items-center font-semibold underline">Encontrar minha psicóloga</Link>
-            <p className="text-sm !text-foreground">Reservas estão em Minhas consultas, para contas de teste autorizadas. Checkout PayPal Sandbox quando configurado, sem dinheiro real; chamada manual pelo WhatsApp da profissional, fora da plataforma.</p>
+            <p className="text-sm !text-foreground">Acompanhe sua reserva em Minhas consultas. O pagamento de teste pelo PayPal Sandbox confirma o horário, sem dinheiro real. A chamada é pelo WhatsApp da profissional.</p>
             </>}
           </div> : null}
           {matchingAudience && patientSection === 'data' && <PersonalData key={account.id} account={account} onSaved={setAccount} />}

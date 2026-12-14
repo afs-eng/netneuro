@@ -51,7 +51,7 @@ class CsrfSettingsTests(SimpleTestCase):
 
     def sandbox_environment(self):
         return {
-            "NETNEURO_HOMOLOGATION": "true", "SANDBOX_TEST_USER_IDS": "2,5",
+            "NETNEURO_HOMOLOGATION": "true",
             "PAYPAL_SANDBOX_CLIENT_ID": "synthetic-id",
             "PAYPAL_SANDBOX_CLIENT_SECRET": "synthetic-secret",
             "PAYPAL_SANDBOX_MERCHANT_ID": "SYNTHETICSELLER",
@@ -64,7 +64,6 @@ class CsrfSettingsTests(SimpleTestCase):
     def test_explicit_hosted_sandbox_keeps_clinical_and_security_guards(self):
         configured = self.load_settings(debug=False, extra=self.sandbox_environment())
         self.assertTrue(configured["BOOKINGS_ENABLED"])
-        self.assertEqual(configured["SANDBOX_TEST_USER_IDS"], frozenset({2, 5}))
         self.assertFalse(configured["CLINICAL_DRAFTS_ENABLED"])
         self.assertFalse(configured["DEBUG"])
         self.assertTrue(configured["SESSION_COOKIE_SECURE"])
@@ -74,8 +73,6 @@ class CsrfSettingsTests(SimpleTestCase):
     def test_incomplete_or_insecure_hosted_sandbox_fails_without_exposing_values(self):
         for field, value in (
             ("PAYPAL_SANDBOX_CLIENT_SECRET", ""), ("PAYPAL_SANDBOX_WEBHOOK_ID", ""),
-            ("SANDBOX_TEST_USER_IDS", ""), ("SANDBOX_TEST_USER_IDS", "-1"),
-            ("SANDBOX_TEST_USER_IDS", "email@example.invalid"),
             ("PAYPAL_SANDBOX_RETURN_ORIGIN", "http://synthetic-web.vercel.app"),
             ("PAYPAL_SANDBOX_RETURN_ORIGIN", "https://synthetic-web.vercel.app/"),
             ("PAYPAL_SANDBOX_RETURN_ORIGIN", "https://other-preview.vercel.app"),

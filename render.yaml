@@ -21,8 +21,6 @@ services:
       # Ativação manual somente após revisar credenciais, contas e recuperação do banco.
       - key: NETNEURO_HOMOLOGATION
         sync: false
-      - key: SANDBOX_TEST_USER_IDS
-        sync: false
       - key: PAYPAL_SANDBOX_CLIENT_ID
         sync: false
       - key: PAYPAL_SANDBOX_CLIENT_SECRET
