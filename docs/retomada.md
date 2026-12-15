@@ -1,8 +1,12 @@
 # Ponto de retomada — NetNeuro
 
-Atualizado em 14/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
+Atualizado em 15/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
 
 ## Objetivo ativo
+
+### Revisão profissional em `/gestao` — implementação local
+
+Primeira etapa do portal administrativo: fila de revisão de cadastros profissionais em `/gestao`, com login próprio e permissões por responsabilidade (`view_review_queue` e `decide_review`). A decisão exige justificativa, versão atual do perfil, CRP digitado na aprovação e bloqueia revisão do próprio cadastro; aprovar publica no catálogo, suspender o retira. Cada decisão gera registro em `ProfessionalReview` (migração `professionals/0006_professional_review`) com responsável, versão, situação anterior, CRP conferido e data. Administração e perfil de atendimento aparecem em colunas separadas no Django Admin; conta de superusuário sem cadastro assistencial deixa de ser exibida como "Paciente". Testes: 229 no PostgreSQL (incluindo concorrência entre dois revisores) e 35 no frontend; lint, typecheck e build aprovados; aprovação fictícia verificada no navegador em desktop e celular. Publicação pendente. Próximas etapas do plano: consultas/suporte, monitoramento de e-mails, conciliação financeira, notas e repasses; calendário financeiro continua indefinido.
 
 ### Recuperação e notificações — implementação local
 

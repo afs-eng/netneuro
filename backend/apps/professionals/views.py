@@ -16,7 +16,7 @@ from apps.patients.models import Consultation
 
 from .availability import BRASILIA, public_availability
 from .availability_serializers import AvailabilityRangeSerializer, AvailabilityScheduleSerializer
-from .models import AvailabilitySchedule, Professional, SchedulingPreferences
+from .models import AvailabilitySchedule, Professional, ProfessionalReview, SchedulingPreferences
 from .serializers import (
     OwnProfessionalSerializer,
     ProfessionalUpdateSerializer,
@@ -98,12 +98,16 @@ class OwnProfessionalView(APIView):
             field for field, value in data.items() if getattr(profile, field) != value
         ]
         if changed_fields:
+            previous = profile.review_status
             for field in changed_fields:
                 setattr(profile, field, data[field])
             if any(field != "whatsapp_phone" for field in changed_fields):
                 profile.review_status = Professional.ReviewStatus.PENDING
             profile.revision += 1
             profile.save(update_fields=[*changed_fields, "review_status", "revision"])
+            if previous != profile.review_status:
+                ProfessionalReview.record(profile, request.user, previous,
+                                          'Perfil público alterado pela profissional.', 'profile')
         return Response(OwnProfessionalSerializer(profile).data)
 
 

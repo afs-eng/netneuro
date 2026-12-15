@@ -34,6 +34,7 @@ from apps.patients.record_views import (
     RecordFinalizeView,
 )
 from apps.patients.views import GuardianView, MinorDetailView, MinorListCreateView
+from apps.professionals.reviews import ReviewDetail, ReviewQueue
 from apps.professionals.views import (
     OwnAvailabilityView,
     OwnProfessionalView,
@@ -46,6 +47,8 @@ router.register("professionals", ProfessionalViewSet, basename="professional")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path('api/v1/management/reviews/', ReviewQueue.as_view(), name='review-queue'),
+    path('api/v1/management/reviews/<int:pk>/', ReviewDetail.as_view(), name='review-detail'),
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/ready/", ReadinessView.as_view(), name="readiness"),
     path("api/v1/payments/paypal/sandbox/webhook/", PayPalSandboxWebhookView.as_view(),

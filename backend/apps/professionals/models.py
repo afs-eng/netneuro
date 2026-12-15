@@ -43,6 +43,39 @@ class Professional(models.Model):
         return self.display_name
 
 
+class ProfessionalReview(models.Model):
+    professional = models.ForeignKey(Professional, on_delete=models.PROTECT, related_name='reviews')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    revision = models.PositiveIntegerField()
+    previous = models.CharField(max_length=20, blank=True)
+    status = models.CharField(max_length=20, choices=Professional.ReviewStatus.choices)
+    reason = models.CharField(max_length=500)
+    crp = models.CharField(max_length=20)
+    verified_at = models.DateTimeField(null=True)
+    source = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'revisão profissional'
+        ordering = ('-revision',)
+        default_permissions = ()
+        permissions = [
+            ('view_review_queue', 'Consultar fila e histórico de revisão profissional'),
+            ('decide_review', 'Decidir revisão profissional'),
+        ]
+        constraints = [models.UniqueConstraint(
+            fields=['professional', 'revision'], name='unique_professional_review_revision',
+        )]
+
+    @classmethod
+    def record(cls, profile, actor, previous, reason, source):
+        return cls.objects.create(
+            professional=profile, actor=actor, previous=previous, status=profile.review_status,
+            revision=profile.revision, reason=reason, crp=profile.crp,
+            verified_at=profile.crp_verified_at, source=source,
+        )
+
+
 class SchedulingPreferences(models.Model):
     professional = models.OneToOneField(Professional, on_delete=models.CASCADE)
     session_duration_minutes = models.PositiveSmallIntegerField("duração do atendimento (minutos)")

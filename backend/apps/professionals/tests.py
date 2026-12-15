@@ -237,12 +237,14 @@ class ProfessionalAPITests(APITestCase):
             "specialty": own.specialty, "approach": own.approach, "bio": "",
             "review_status": "approved", "crp_verified_at_0": now.strftime("%Y-%m-%d"),
             "crp_verified_at_1": now.strftime("%H:%M:%S"), "reviewed_revision": 1, "_save": "Save",
+            "reason": "Conferência administrativa fictícia.",
         }
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 302)
         own.refresh_from_db()
         self.assertEqual(own.review_status, "approved")
         self.assertEqual(own.revision, 2)
+        self.assertEqual(own.reviews.get().actor, administrator)
         self.assertEqual(self.client.get(reverse("professional-list")).data["count"], 1)
         self.client.force_authenticate(own.user)
         self.assertEqual(self.client.patch(reverse("professional-self"), {
