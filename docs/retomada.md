@@ -4,6 +4,10 @@ Atualizado em 14/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Recuperação e notificações — implementação local
+
+Migração `accounts/0005_email_notifications`. Brevo via HTTPS implementada e testada com respostas simuladas. Configuração em `docs/authentication.md`. Envio desativado por padrão. 223 testes no PostgreSQL e 35 de frontend passaram. No navegador local, solicitação de recuperação até a tela do código em celular e desktop. Pendentes: publicação, configuração da Brevo, execução periódica de `process_mail` ou Celery com Redis e Beat e validação de entrega externa.
+
 ### Edição do cadastro — implementação local
 
 `/conta/dados` permite editar nome, e-mail, nascimento cadastrado e telefone do paciente. A profissional acessa os dados da conta em Meu perfil. A troca do telefone do paciente revoga os consentimentos vigentes por consulta. Sem migração. Testes locais: 211 no PostgreSQL e 35 no frontend aprovados; edição no celular, novo login e cancelamento no desktop verificados com dados fictícios. Publicação pendente.

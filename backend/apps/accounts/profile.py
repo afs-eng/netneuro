@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils.crypto import salted_hmac
 from django.utils.decorators import method_decorator
@@ -14,7 +15,8 @@ from apps.patients.bookings import revoke_on_phone_change
 from apps.patients.models import GuardianProfile, Patient
 from apps.patients.serializers import StrictInputSerializer, normalize_phone, validate_adult_birth
 
-from .models import User
+from .models import MailJob, User
+from .notifications import queue_code
 from .serializers import CurrentUserSerializer
 
 
@@ -38,6 +40,8 @@ def profile_data(user, patient, guardian):
     person = patient or guardian
     data = {
         **CurrentUserSerializer(user).data,
+        'email_verified': user.email_verified,
+        'mail_enabled': settings.MAIL_ENABLED,
         'full_name': patient.full_name if patient else user.get_full_name(),
         'birth_date': person.birth_date.isoformat() if person else None,
         'phone': patient.phone if patient else None,
@@ -90,9 +94,14 @@ class OwnProfileView(APIView):
             user.first_name, user.last_name = data['full_name'].split(' ', 1)
             if patient:
                 patient.full_name = data['full_name']
-        if 'email' in data:
+        changed = 'email' in data and data['email'] != user.email
+        if changed:
             user.email = data['email']
-        user.save(update_fields=['first_name', 'last_name', 'email'])
+            user.verified_digest = ''
+        user.save(update_fields=['first_name', 'last_name', 'email', 'verified_digest'])
+        if changed:
+            MailJob.objects.filter(user=user, kind__in=['verify', 'reset']).delete()
+            queue_code(user, 'verify')
         if patient:
             if 'phone' in data and data['phone'] != patient.phone:
                 revoke_on_phone_change(patient, user)

@@ -4,7 +4,20 @@
 
 `/conta` é a interface de paciente; `/profissional` é a interface profissional. Ambas usam cadastro, login e logout reais. A API Django controla validação, criação e sessão; o Next.js encaminha as chamadas. A demonstração foi isolada em `/demonstracao`, sem acesso aos dados da conta. Nenhum token de sessão ou dado da conta é gravado em localStorage.
 
-O login utiliza o nome de usuário já suportado pelo modelo existente. E-mail não é identificador único nem endereço confirmado nesta etapa. Cadastro profissional exige CRP, especialidade e abordagem, mas não publica o perfil nem verifica o CRP no conselho. A aprovação continua administrativa no Django Admin.
+O login usa e-mail único. A confirmação do endereço habilita recuperação e avisos, sem impedir o acesso de contas antigas. A aprovação profissional continua administrativa.
+
+## E-mails da conta e de agendamentos
+
+Com envio ativo, cadastro ou troca de e-mail gera um código. Para confirmar ou pedir outro, entre em Meus dados ou Meu perfil. `POST /api/v1/auth/verify-email/` exige sessão e e-mail do titular. Em Esqueci minha senha, `POST /api/v1/auth/reset/` recebe `email` e retorna 202 sem indicar se existe conta. Apenas contas ativas com e-mail confirmado e senha utilizável, sem privilégios administrativos, recebem recuperação. Ambos exigem CSRF. Repita o POST com `code` e, para recuperação, `password`. Código de uso único, 8 dígitos, 15 minutos e cinco tentativas. Quem perdeu a senha antes de verificar o endereço precisa de suporte.
+
+1. Confirmar backup e aplicar `uv run python manage.py migrate` em `backend/` (inclui `accounts/0005_email_notifications`).
+2. Validar o remetente na Brevo e gerar uma [chave de API](https://app.brevo.com/settings/keys/api). Em Environment do backend e do processador, definir `BREVO_API_KEY` e `DEFAULT_FROM_EMAIL` (apenas o endereço verificado). Com a chave configurada, o envio usa HTTPS; sem ela, exige SMTP STARTTLS. Usar somente caixas de teste controladas. Não expor a chave no frontend, nos logs ou no Git.
+3. Preparar um dos modos abaixo e definir `NETNEURO_MAIL_ENABLED=true` nos processos envolvidos, com o mesmo banco e a mesma chave Django. O `render.yaml` atual só provisiona a API. Sem um processador, o código expira na fila.
+   - Testes: em `backend/`, `uv run python manage.py process_mail` processa uma única vez até 50 mensagens vencidas sem Redis. Para envio automático, executar a cada minuto em ambiente autorizado. O [Cron Job do Render](https://render.com/docs/cronjobs) é cobrado à parte.
+   - Celery com Redis privado: em `backend/`, executar `uv run celery -A config worker --loglevel=warning` e uma única instância de `uv run celery -A config beat --loglevel=warning`. Beat agenda o processamento a cada 15 segundos.
+4. Validar cadastro, verificação, recuperação e novo login com contas fictícias. Confirmar os endereços antes do pagamento de teste. Conferir mensagens individuais de confirmação, remarcação, cancelamento ou pedido em análise e lembrete uma hora antes, se houver antecedência. Horários de Brasília. Sem envio retroativo de eventos anteriores à ativação.
+
+A fila no banco registra o evento na mesma transação da mudança. O processamento descarta avisos obsoletos e faz até quatro tentativas em falhas transitórias (incluindo HTTP 429). Recusas definitivas como HTTP 401 exigem correção da configuração e nova solicitação. Uma interrupção após o aceite e antes da gravação pode duplicar uma mensagem. Testes simulados não comprovam entrega externa.
 
 Os endpoints e as instruções de origem CSRF estão no README. Não use dados pessoais ou clínicos reais neste ambiente de desenvolvimento.
 
@@ -25,7 +38,7 @@ Na entrega seguinte, os 29 testes passaram tanto com SQLite quanto com PostgreSQ
 
 1. Manter a execução de `uv run python manage.py test` em PostgreSQL de desenvolvimento nas próximas alterações de dados e transações; a suíte já passou após a inicialização correta do serviço.
 2. Resolver as dependências do Chromium com autorização do operador; testar desktop (1440 px), celular (390 px), teclado, erros, cadastro profissional e persistência da sessão após recarga.
-3. Implementar recuperação de senha, confirmação de e-mail, consentimentos versionados e políticas de retenção. Não há envio de e-mail nesta entrega.
+3. Implementar consentimentos versionados e políticas de retenção.
 4. Configurar limites distribuídos e cache compartilhado, além de proteção na borda. O throttle atual é básico, por processo/IP; o proxy local pode fazer clientes distintos compartilharem limite. Cabeçalhos `X-Forwarded-For` do cliente não são aceitos como identidade.
 5. Validar HTTPS, domínios, cookies, CSRF, expiração e confiança no proxy do ambiente final. Não há deploy nesta entrega.
 6. Construir agenda e vínculos antes de conceder acesso a dados de atendimento. Papel de profissional não concede acesso clínico por si só.

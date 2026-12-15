@@ -4,9 +4,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Account } from '@/components/account-access'
 import { formatPhone } from '@/components/patient-fields'
 import { Button } from '@/components/ui/button'
+import { EmailCode } from '@/components/email-code'
 import { requestSession, responseError } from '@/lib/session-api'
 
 type Profile = Account & {
+  email_verified: boolean; mail_enabled: boolean
   revision: string; full_name: string; birth_date: string | null
   phone: string | null; has_patient: boolean; has_cpf: boolean
 }
@@ -97,6 +99,8 @@ export function PersonalData({ account, onSaved }: { account: Account; onSaved: 
         {profile.has_cpf && <div><dt>CPF</dt><dd className="font-semibold">Cadastrado · protegido</dd></div>}
       </dl>
       <Button type="button" ref={editButton} onClick={() => { setNotice(''); setEditing(true) }}>Editar meus dados</Button>
+      {profile.email_verified ? <p role="status" className="text-sm font-medium">E-mail confirmado</p>
+        : profile.mail_enabled && profile.email && <EmailCode key={profile.email} email={profile.email} />}
     </> : <form onSubmit={save} aria-busy={busy}>
       <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm font-medium sm:grid-cols-2">
         <legend className="sr-only">Editar meus dados</legend>

@@ -28,6 +28,14 @@ class CsrfSettingsTests(SimpleTestCase):
         with patch.dict(os.environ, environment, clear=True), patch.object(environ.Env, "read_env"):
             return runpy.run_path(str(path))
 
+    def test_brevo_requires_sender_and_no_smtp(self):
+        extra = {'NETNEURO_MAIL_ENABLED': 'true', 'BREVO_API_KEY': 'synthetic'}
+        with self.assertRaises(ImproperlyConfigured):
+            self.load_settings(False, extra=extra)
+        extra['DEFAULT_FROM_EMAIL'] = 'test@example.invalid'
+        config = self.load_settings(False, extra=extra)
+        self.assertEqual(config['EMAIL_BACKEND'], 'apps.accounts.brevo.BrevoBackend')
+
     def test_development_defaults_trust_only_frontend_loopback_origins(self):
         settings = self.load_settings(debug=True)
         self.assertEqual(settings["CSRF_TRUSTED_ORIGINS"], [

@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
+from apps.accounts.notifications import queue_consultation
 from apps.professionals.availability import BRASILIA, public_availability, today_in_brasilia
 from apps.professionals.models import AvailabilitySchedule, Professional, SchedulingPreferences
 
@@ -30,10 +31,11 @@ def occupied(now=None):
 
 
 def event(consultation, kind, actor=None):
-    ConsultationEvent.objects.create(
+    saved = ConsultationEvent.objects.create(
         consultation=consultation, kind=kind, actor=actor, revision=consultation.revision,
         starts_at=consultation.starts_at, ends_at=consultation.ends_at,
     )
+    queue_consultation(saved)
 
 
 def lock_context(patient_id, professional_id):

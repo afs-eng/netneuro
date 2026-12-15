@@ -7,6 +7,7 @@ import { ProfessionalWorkspace, type ProfessionalSection } from '@/components/pr
 import { FamilyWorkspace } from '@/components/family-workspace'
 import { PatientFields } from '@/components/patient-fields'
 import { PersonalData } from '@/components/personal-data'
+import { EmailCode } from '@/components/email-code'
 import { CareWorkspace, type CareProfessional } from '@/components/care-workspace'
 import { requestSession, responseError } from '@/lib/session-api'
 import { ConsultationsWorkspace } from '@/components/consultations-workspace'
@@ -39,6 +40,7 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
   const [available, setAvailable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [register, setRegister] = useState(false)
+  const [recover, setRecover] = useState(false)
   const [role, setRole] = useState('patient')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
@@ -176,7 +178,9 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
             {professionalSection === 'profile' && <PersonalData account={account} onSaved={setAccount} />}
           </ProfessionalWorkspace>}
         </>
-      ) : (
+      ) : recover ? <EmailCode onReturn={success => {
+        setRecover(false); setMessage(success ? 'Senha alterada. Entre com a nova senha.' : '')
+      }} /> : (
         <>
           <h2 className="mb-6 text-xl font-semibold tracking-tight">{audience === 'professional'
             ? register ? 'Cadastrar perfil profissional' : 'Entrar no portal profissional'
@@ -220,6 +224,8 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
               </Button>
             </fieldset>
           </form>
+          {!register && <Button type="button" variant="link" className="min-h-11 w-full" disabled={busy}
+            onClick={() => { setRecover(true); setShowPassword(false); setError(''); setMessage('') }}>Esqueci minha senha</Button>}
           <Button type="button" variant="link" className="mt-3 min-h-11 h-auto w-full whitespace-normal" disabled={busy}
             onClick={() => { setRegister(!register); setShowPassword(false); setError(''); setMessage('') }}>
             {register ? 'Já tenho conta. Entrar' : 'Ainda não tenho conta. Cadastrar'}

@@ -88,7 +88,7 @@ Em outro terminal, dentro de `backend/`, para iniciar o worker:
 uv run celery -A config worker --loglevel=info
 ```
 
-Celery e Redis estão configurados; ainda não há tarefas de envio, cobrança ou repasse. O agendamento periódico será implementado com as regras definitivas, não está ativo nesta base.
+Recuperação de senha, confirmação de e-mail e avisos de consulta usam Brevo por HTTPS ou SMTP. A fila exige execução periódica de `process_mail` ou Celery com Redis e Beat. Envio desativado por padrão. [Configuração e roteiro de teste](docs/authentication.md#e-mails-da-conta-e-de-agendamentos).
 
 ### 3. Frontend
 
@@ -161,11 +161,11 @@ Em **Preferências de agenda**, cada profissional escolhe a duração (50–60 m
 
 Em **Minha disponibilidade**, a profissional configura faixas semanais e exceções por data, no horário de Brasília. Uma exceção substitui a rotina daquele dia; uma exceção sem faixas bloqueia o dia inteiro. O perfil público apresenta os horários calculados, considerando consulta e intervalo inteiramente dentro das faixas. Horários passados não aparecem e alterações são refletidas na próxima consulta/recarga, sem cache persistente. **Não há reservas ou atendimentos reais registrados ainda, nem bloqueio decorrente de consulta ou pagamento.** Aplique as migrações com `uv run python manage.py migrate` em `backend/`; detalhes e limites em [`docs/availability.md`](docs/availability.md).
 
-A API usa autenticação por sessão e exige autenticação por padrão. O cadastro público aceita `username`, `password`, `first_name`, `last_name`, `email` e `role` (`patient`, `guardian` ou `professional`). Para profissionais, exige também `crp` no formato `06/123456`, `specialty` e `approach`; cria usuário e perfil atomicamente. O formato não verifica a existência ou regularidade do CRP. Campos administrativos e desconhecidos são rejeitados. Cadastro não inicia sessão; login utiliza **nome de usuário**, não e-mail. O e-mail ainda não é verificado nem garantido como único.
+A API usa autenticação por sessão e login com e-mail único. O cadastro profissional exige `crp`, `specialty` e `approach`; o formato do CRP não verifica sua regularidade. Campos administrativos e desconhecidos são rejeitados.
 
 Senhas passam pelos validadores Django e são armazenadas com hash. Login inválido e conta inativa retornam a mesma mensagem. Há limites básicos por IP (10 tentativas/minuto no login e 10 cadastros/hora), usando o cache local padrão. Esses limites são por processo, não proteção distribuída contra abuso: cache compartilhado, proxy confiável e limites na borda precisam ser definidos antes de produção. `X-Forwarded-For` não é usado como identidade; atrás do proxy local, usuários podem compartilhar o mesmo limite.
 
-As respostas de autenticação e da conta não podem ser armazenadas em cache. Sessão usa cookie HttpOnly; senhas, tokens de sessão e dados da conta não são persistidos em localStorage. O CSRF é renovado antes de cada POST e rotacionado pelo Django no login. O Django Admin usa as permissões nativas (`is_staff`, grupos e permissões); o campo `role` não concede poderes administrativos. Não há prontuários, recuperação de senha, confirmação de e-mail, consentimentos versionados ou permissões por vínculo de atendimento nesta entrega.
+As respostas de autenticação e da conta não podem ser armazenadas em cache. Sessão usa cookie HttpOnly; senhas, tokens de sessão e dados da conta não são persistidos em localStorage. O CSRF é renovado antes de cada POST e rotacionado pelo Django no login. O Django Admin usa as permissões nativas (`is_staff`, grupos e permissões); o campo `role` não concede poderes administrativos.
 
 ## Interface demonstrativa
 
@@ -227,7 +227,7 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 
 ## Próximas entregas
 
-1. Completar autenticação: recuperação de senha, confirmação de e-mail, consentimentos e proteção distribuída contra abuso; permissões por vínculo quando houver atendimentos. Cadastro/login/logout inicial implementado nas duas áreas.
+1. Validar entrega externa de e-mails, completar consentimentos e proteção distribuída contra abuso.
 2. Edição e revisão inicial dos perfis profissionais implementadas, com proteção contra sobrescrita de versões antigas. Histórico detalhado de revisões e notificações ainda pendentes.
 3. Preferências, rotina semanal, exceções por data e consulta pública dos horários calculados implementadas. Pendentes: reservas transacionais, bloqueio de sobreposição incluindo intervalos, expiração e confirmação após pagamento; mudanças de disponibilidade não devem cancelar atendimentos confirmados.
 4. Pix/cartão por provedor compatível com recebimento pela plataforma e repasse mensal, webhooks idempotentes e conciliação.

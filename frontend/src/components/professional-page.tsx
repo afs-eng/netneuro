@@ -10,7 +10,7 @@ export function ProfessionalPage({ section = 'overview', title = 'Área da psic�
   return <ProfessionalPortal nativeNavigation={section === 'records'}><main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
     <p className="text-sm font-medium text-muted-foreground">Ambiente de trabalho da psicóloga</p>
     <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
-    <p className="mt-4 text-xs text-muted-foreground">Ambiente de testes. Use apenas dados fictícios. Pagamentos pelo PayPal Sandbox, sem dinheiro real. Atendimento pelo WhatsApp da profissional.</p>
+    <p className="mt-4 text-xs text-muted-foreground">Ambiente de testes. Use dados fictícios. Pagamentos pelo PayPal Sandbox, sem dinheiro real. Atendimento pelo WhatsApp da profissional.</p>
     <AccountAccess audience="professional" professionalSection={section} relationshipId={relationshipId} />
   </main></ProfessionalPortal>
 }

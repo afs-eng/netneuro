@@ -6,9 +6,11 @@ from apps.accounts.profile import OwnProfileView
 from apps.accounts.views import (
     CsrfView,
     CurrentUserView,
+    EmailCodeView,
     HealthView,
     LoginView,
     LogoutView,
+    PasswordResetView,
     ReadinessView,
     RegisterView,
 )
@@ -49,6 +51,8 @@ urlpatterns = [
     path("api/v1/payments/paypal/sandbox/webhook/", PayPalSandboxWebhookView.as_view(),
          name="paypal-sandbox-webhook"),
     path("api/v1/me/", CurrentUserView.as_view(), name="current-user"),
+    path('api/v1/auth/reset/', PasswordResetView.as_view(), name='auth-reset'),
+    path('api/v1/auth/verify-email/', EmailCodeView.as_view(), name='verify-email'),
     path("api/v1/me/profile/", OwnProfileView.as_view(), name="own-profile"),
     path("api/v1/me/consultations/", ConsultationListView.as_view(), name="consultation-list"),
     path("api/v1/me/consultations/<int:pk>/", ConsultationDetailView.as_view(),

@@ -3,7 +3,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import environ
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.validators import validate_email
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(DJANGO_DEBUG=(bool, False))
@@ -119,6 +120,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/minute", "registration": "10/hour", "profile_edit": "10/minute",
+        "email_code": "12/minute",
     },
     # Não confie em X-Forwarded-For enviado pelo cliente. Revisar com o proxy de produção.
     "NUM_PROXIES": 0,
@@ -153,6 +155,27 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
+MAIL_ENABLED = env.bool('NETNEURO_MAIL_ENABLED', default=False)
+EMAIL_HOST = env('EMAIL_HOST', default='')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='').strip()
+BREVO_API_KEY = env('BREVO_API_KEY', default='').strip()
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10
+if MAIL_ENABLED:
+    try:
+        validate_email(DEFAULT_FROM_EMAIL)
+    except ValidationError:
+        raise ImproperlyConfigured('Confira DEFAULT_FROM_EMAIL.') from None
+    if BREVO_API_KEY:
+        EMAIL_BACKEND = 'apps.accounts.brevo.BrevoBackend'
+    elif not all((EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD)):
+        raise ImproperlyConfigured('Configure BREVO_API_KEY ou as credenciais SMTP.')
+CELERY_BEAT_SCHEDULE = {
+    'mail': {'task': 'apps.accounts.tasks.deliver_mail', 'schedule': 15.0},
+} if MAIL_ENABLED else {}
 
 if NETNEURO_HOMOLOGATION:
     # Fail closed: não relaxar DEBUG, sessão, HTTPS, CSRF ou o bloqueio clínico.
