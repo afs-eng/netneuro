@@ -6,7 +6,7 @@ Atualizado em 14/12/2026. Este é um resumo de continuidade, não autorização 
 
 ### Recuperação e notificações — implementação local
 
-Migração `accounts/0005_email_notifications`. Brevo via HTTPS implementada e testada com respostas simuladas. Configuração em `docs/authentication.md`. Envio desativado por padrão. 223 testes no PostgreSQL e 35 de frontend passaram. No navegador local, solicitação de recuperação até a tela do código em celular e desktop. Pendentes: publicação, configuração da Brevo, execução periódica de `process_mail` ou Celery com Redis e Beat e validação de entrega externa.
+Migração `accounts/0005_email_notifications`. Brevo via HTTPS implementada e testada com respostas simuladas. O operador informou que cadastrou as variáveis no Render. Na homologação, o Gunicorn processa a fila enquanto a API está ativa. Início, envio simulado e encerramento verificados localmente com PostgreSQL. Após publicar esta alteração, ativar `NETNEURO_MAIL_ENABLED=true` e validar a entrega externa em Meus dados. Roteiro em `docs/authentication.md`.
 
 ### Edição do cadastro — implementação local
 

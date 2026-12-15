@@ -156,6 +156,9 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
 MAIL_ENABLED = env.bool('NETNEURO_MAIL_ENABLED', default=False)
+MAIL_IN_WEB = MAIL_ENABLED and NETNEURO_HOMOLOGATION and env.bool(
+    'NETNEURO_MAIL_IN_WEB', default=True,
+)
 EMAIL_HOST = env('EMAIL_HOST', default='')
 EMAIL_PORT = env.int('EMAIL_PORT', default=587)
 EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
@@ -175,7 +178,7 @@ if MAIL_ENABLED:
         raise ImproperlyConfigured('Configure BREVO_API_KEY ou as credenciais SMTP.')
 CELERY_BEAT_SCHEDULE = {
     'mail': {'task': 'apps.accounts.tasks.deliver_mail', 'schedule': 15.0},
-} if MAIL_ENABLED else {}
+} if MAIL_ENABLED and not MAIL_IN_WEB else {}
 
 if NETNEURO_HOMOLOGATION:
     # Fail closed: não relaxar DEBUG, sessão, HTTPS, CSRF ou o bloqueio clínico.

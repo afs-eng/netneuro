@@ -35,6 +35,15 @@ class CsrfSettingsTests(SimpleTestCase):
         extra['DEFAULT_FROM_EMAIL'] = 'test@example.invalid'
         config = self.load_settings(False, extra=extra)
         self.assertEqual(config['EMAIL_BACKEND'], 'apps.accounts.brevo.BrevoBackend')
+        self.assertFalse(config['MAIL_IN_WEB'])
+        hosted = {**self.sandbox_environment(), **extra}
+        config = self.load_settings(False, extra=hosted)
+        self.assertTrue(config['MAIL_IN_WEB'])
+        self.assertFalse(config['CELERY_BEAT_SCHEDULE'])
+        hosted['NETNEURO_MAIL_IN_WEB'] = 'false'
+        config = self.load_settings(False, extra=hosted)
+        self.assertFalse(config['MAIL_IN_WEB'])
+        self.assertIn('mail', config['CELERY_BEAT_SCHEDULE'])
 
     def test_development_defaults_trust_only_frontend_loopback_origins(self):
         settings = self.load_settings(debug=True)

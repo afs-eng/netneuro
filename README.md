@@ -88,7 +88,7 @@ Em outro terminal, dentro de `backend/`, para iniciar o worker:
 uv run celery -A config worker --loglevel=info
 ```
 
-Recuperação de senha, confirmação de e-mail e avisos de consulta usam Brevo por HTTPS ou SMTP. A fila exige execução periódica de `process_mail` ou Celery com Redis e Beat. Envio desativado por padrão. [Configuração e roteiro de teste](docs/authentication.md#e-mails-da-conta-e-de-agendamentos).
+Recuperação de senha, confirmação de e-mail e avisos de consulta usam Brevo por HTTPS ou SMTP. Envio desativado por padrão. Na homologação, a própria API processa a fila enquanto estiver ativa. [Configuração e roteiro de teste](docs/authentication.md#e-mails-da-conta-e-de-agendamentos).
 
 ### 3. Frontend
 
