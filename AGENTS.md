@@ -27,6 +27,10 @@ Carregue as skills locais relevantes antes de tarefas especializadas:
 - `netneuro-ui`: componentes, formulários, responsividade e acessibilidade.
 - `netneuro-testing`: testes automatizados e exploração com Playwright.
 - `netneuro-security`: dados sensíveis, arquivos, autenticação e revisão de segurança.
+- `netneuro-differential-review`: revisão de segurança de diffs/commits e impacto nos consumidores.
+- `netneuro-variant-analysis`: busca de outras ocorrências de uma causa raiz já identificada.
+- `netneuro-supply-chain-review`: revisão de manifestos/lockfiles; consultas externas exigem autorização específica.
+- `netneuro-threat-model`: modelagem de ameaças e fronteiras de confiança quando solicitada.
 - `netneuro-payments`: pagamentos, webhooks, notas e repasses.
 - `netneuro-crp-verification`: fontes oficiais de CRP, revisão cadastral, identidade, evidências e revalidação; não habilita automação nem altera elegibilidade sem escopo aprovado.
 - `netneuro-experience-architecture`: separação das jornadas e navegação; preserva funções reais e contratos existentes, sem implementar módulos inteiros automaticamente.

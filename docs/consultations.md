@@ -132,9 +132,55 @@ Retorno do checkout, comprovante ou relógio do navegador não autorizam confirm
   Ausências requerem análise; ausência profissional solicita reembolso.
 - Alterações usam `revision`; uma tela antiga recebe 409 e deve recarregar.
 
-O sinalizador de análise é persistido, mas **a fila de gestão e as decisões financeiras
-não estão implementadas**. Falhas técnicas, exceções, reembolso/carteira de crédito e
-remuneração fora de atendimento concluído não são resolvidos por suposição.
+O sinalizador de análise é persistido e aparece na fila de gestão somente leitura
+descrita abaixo. **Decisões financeiras não estão implementadas.** Falhas técnicas,
+exceções, reembolso/carteira de crédito e remuneração fora de atendimento concluído
+não são resolvidos por suposição.
+
+## Fila operacional da gestão — implementação local
+
+`/gestao/consultas` compartilha navegação e login/logout com revisão profissional e
+monitor de e-mails. A API exige conta ativa, `is_staff` e permissão própria
+`patients.view_consultation_queue` (superusuário ativo também passa). Permissões de
+revisão profissional e monitor de e-mails não concedem acesso. Nenhuma conta existente
+recebeu permissão automaticamente; migração `patients/0009_consultation_queue_permission`
+gerada pelo Django, exercitada apenas em bancos de teste, sem aplicação persistente.
+
+- `GET /api/v1/management/consultations/`: filtros opcionais `category`,
+  `professional_id`, `consultation_id` e `page`. Página com 20 consultas, mais antigas
+  primeiro. Categorias: `payment_review`, `refund_requested`, `absence`, `operational`.
+- A seleção inclui `needs_review`, recebimento com resultado `review`, pagamento em
+  `review`/`refund_requested` ou ausência registrada. Reserva expirada sem pendência
+  não entra por simples expiração. Cada consulta conta uma vez; prioridade: pagamento
+  em análise, reembolso solicitado, ausência e outras pendências. Os totais respeitam
+  os IDs antes do filtro de categoria. Múltiplos recibos não duplicam consultas.
+- `GET /api/v1/management/consultations/{id}/`: somente consulta ainda selecionada
+  pela fila; demais IDs retornam 404. Histórico operacional e recebimentos têm páginas
+  independentes de 20 registros, `events_page` e `receipts_page`, do mais recente para
+  o mais antigo. Página além do fim usa a última página disponível.
+- Projeção explícita: IDs técnicos, horários, situação, sinalizadores, valor/moeda e
+  versão. Eventos mostram tipo, horários, versão e ID da conta autora ou sistema;
+  recebimentos mostram ID interno, provedor, valor/moeda, data e resultado. Sem nomes,
+  contatos, CPF, prontuário, autorização de contato, identificador externo de pagamento,
+  referência de checkout ou parcela profissional. IDs técnicos continuam sendo dados
+  administrativos restritos, não dados anonimizados.
+- Respostas sem cache; parâmetros desconhecidos ou inválidos recebem 400. Não há
+  POST/PATCH/DELETE, confirmação manual de pagamento, decisão de suporte, alteração
+  de `needs_review`, reembolso, captura ou envio de mensagem. Pedidos de reembolso
+  não significam devolução; ausência não decide cobrança ou repasse.
+- A leitura permanece disponível com novos agendamentos desativados, sem liberar APIs
+  assistenciais ou acesso clínico. Não existe ação para resolver/encerrar uma pendência
+  nesta etapa; recibos em análise e sinalizadores continuam visíveis enquanto persistirem.
+
+Verificação local: 246 testes PostgreSQL aprovados; SQLite encontrou 246, com 15
+pulados; seis testes específicos cobrem autorização, projeção, seleção/categorias,
+legados, paginação, validação, quantidade de consultas SQL e ausência de efeitos de
+escrita. Ruff, consistência de migrações, lint, typecheck, build e 36 testes frontend
+aprovados. QA com API fictícia em desktop (1440 px) e celular (390 px): login/logout,
+filtros, paginação da fila e histórico, detalhe, vazio, erros 503/404 e acesso negado;
+sem overflow horizontal, foco no conteúdo ao navegar e sem exceção de JavaScript.
+Erros de recursos no console corresponderam às respostas negativas simuladas.
+Sem consulta ao PSP, envio externo, migração persistente ou publicação.
 
 ## Interface e API
 

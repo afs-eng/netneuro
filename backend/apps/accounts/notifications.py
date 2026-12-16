@@ -1,4 +1,5 @@
 from datetime import timedelta
+from math import ceil
 
 from django.conf import settings
 from django.utils import timezone
@@ -33,15 +34,25 @@ def eligible(user, kind):
 def queue_code(user, kind):
     # O chamador bloqueia a conta ou acaba de criá-la na mesma transação.
     if not settings.MAIL_ENABLED or not eligible(user, kind):
-        return
+        return 'ineligible', 0
     now = timezone.now()
     jobs = MailJob.objects.filter(user=user, kind=kind)
     key = fingerprint(user)
-    if (jobs.filter(created__gt=now - timedelta(hours=1)).count() >= 5 or
-            jobs.filter(fingerprint=key, created__gt=now - timedelta(minutes=1)).exists()):
-        return
+    recent = jobs.filter(created__gt=now - timedelta(hours=1)).order_by('created')
+    if recent.count() >= 5:
+        # A janela móvel libera um pedido quando o mais antigo sair dela.
+        wait = recent.first().created + timedelta(hours=1) - now
+        return 'hour_limit', max(1, ceil(wait.total_seconds()))
+    latest = jobs.filter(fingerprint=key).order_by('-created').first()
+    if latest and latest.created > now - timedelta(minutes=1):
+        wait = latest.created + timedelta(minutes=1) - now
+        return 'minute_limit', max(1, ceil(wait.total_seconds()))
+    jobs.filter(sent=None, due__isnull=False).update(
+        processing_result=MailJob.ProcessingResult.SUPERSEDED,
+    )
     jobs.update(due=None, failures=5)
     MailJob.objects.create(user=user, kind=kind, fingerprint=key)
+    return 'queued', 60
 
 
 def queue_consultation(event):

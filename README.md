@@ -90,6 +90,17 @@ uv run celery -A config worker --loglevel=info
 
 Recuperação de senha, confirmação de e-mail e avisos de consulta usam Brevo por HTTPS ou SMTP. Envio desativado por padrão. Na homologação, a própria API processa a fila enquanto estiver ativa. [Configuração e roteiro de teste](docs/authentication.md#e-mails-da-conta-e-de-agendamentos).
 
+Monitor operacional em `/gestao/emails`: somente leitura, permissão própria
+`accounts.view_mail_monitor`, sem códigos ou destinatários. Requer migração
+`accounts/0006_mail_monitor`. Aceite pelo provedor não significa entrega.
+[Contrato, limites e publicação pendente](docs/authentication.md#monitor-operacional--implementação-local).
+
+Fila operacional em `/gestao/consultas`: consultas com pagamentos em análise,
+pedidos de reembolso, ausências e outras pendências. Somente leitura, com permissão
+`patients.view_consultation_queue`, filtros e histórico mínimo, sem conteúdo clínico.
+Requer `patients/0009_consultation_queue_permission`; não executa reembolsos nem
+confirma pagamentos manualmente. [Contrato e limites](docs/consultations.md#fila-operacional-da-gestão--implementação-local).
+
 ### 3. Frontend
 
 Na raiz, em outro terminal:
@@ -163,7 +174,7 @@ Em **Minha disponibilidade**, a profissional configura faixas semanais e exceç�
 
 A API usa autenticação por sessão e login com e-mail único. O cadastro profissional exige `crp`, `specialty` e `approach`; o formato do CRP não verifica sua regularidade. Campos administrativos e desconhecidos são rejeitados.
 
-Senhas passam pelos validadores Django e são armazenadas com hash. Login inválido e conta inativa retornam a mesma mensagem. Há limites básicos por IP (10 tentativas/minuto no login e 10 cadastros/hora), usando o cache local padrão. Esses limites são por processo, não proteção distribuída contra abuso: cache compartilhado, proxy confiável e limites na borda precisam ser definidos antes de produção. `X-Forwarded-For` não é usado como identidade; atrás do proxy local, usuários podem compartilhar o mesmo limite.
+Senhas passam pelos validadores Django e são armazenadas com hash. Login inválido e conta inativa retornam a mesma mensagem. Há limites básicos por IP (10 tentativas/minuto no login e 10 cadastros/hora) e, no login, por identificador informado (10/minuto, independentemente do IP), usando o cache local padrão. Esses limites são por processo e não atômicos, não proteção distribuída contra abuso: cache compartilhado, proxy confiável e limites na borda precisam ser definidos antes de produção. `X-Forwarded-For` não é usado como identidade; atrás do proxy local, usuários podem compartilhar o mesmo limite. O parser JSON limita a entrada a 512 KiB antes da desserialização; veja [escopo e limites](docs/authentication.md#endurecimento-inicial--login-e-entrada-json).
 
 As respostas de autenticação e da conta não podem ser armazenadas em cache. Sessão usa cookie HttpOnly; senhas, tokens de sessão e dados da conta não são persistidos em localStorage. O CSRF é renovado antes de cada POST e rotacionado pelo Django no login. O Django Admin usa as permissões nativas (`is_staff`, grupos e permissões); o campo `role` não concede poderes administrativos.
 

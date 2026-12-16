@@ -4,6 +4,68 @@ Atualizado em 15/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Endurecimento inicial de segurança — implementação local
+
+Adicionado limite básico de login por identificador (10/minuto, chave HMAC no cache),
+além do limite por origem, e parser JSON limitado a 512 KiB antes da desserialização.
+Sem novas dependências, migrações ou ampliação de permissões; preservados os incrementos
+de gestão em andamento. Contrato, limitações e evidência RED/GREEN em
+`docs/authentication.md`, seção “Endurecimento inicial — login e entrada JSON”.
+Ruff aprovado; SQLite 258 testes encontrados, 243 executados com sucesso/15 pulados;
+nenhuma nova migração detectada. PostgreSQL e navegador não reexecutados neste
+incremento, sem mudança de consultas/transações ou UI. Não é auditoria integral:
+throttle não atômico e cache por processo permanecem; borda/cache distribuído,
+revisão independente e validação hospedada pendentes. Sem scanner externo ou deploy.
+
+### Fila operacional de consultas — terceiro incremento local
+
+Implementado `/gestao/consultas` e GET `/api/v1/management/consultations/` e `{id}/`,
+somente leitura, com permissão própria `patients.view_consultation_queue` e equipe ativa.
+Filtros por categoria/IDs, totais sem duplicar recibos, paginação, detalhe com eventos
+operacionais e recebimentos mínimos. Sem nomes/contatos/conteúdo clínico, aprovação
+manual de pagamentos, reembolso, decisão ou encerramento de pendências. Leitura não
+depende de novos agendamentos habilitados. Migração `patients/0009_consultation_queue_permission`
+gerada, testada apenas em bancos descartáveis; não aplicada a banco persistente.
+Contrato e limites em `docs/consultations.md`. 246 testes PostgreSQL aprovados;
+SQLite 246 encontrados/15 pulados; Ruff, migrações, lint/typecheck/build e 36 testes
+frontend aprovados. QA desktop/celular com API fictícia verificou filtros, paginação,
+histórico, login/logout, vazio, erros e acesso negado, sem overflow horizontal.
+Sem commit, push, deploy, alteração de contas ou chamada externa. Os três incrementos
+continuam locais. Próximo passo sugerido: aceite integrado de ponta a ponta com contas
+fictícias, antes de ampliar ações administrativas. Decisões financeiras precisam de
+contrato específico e calendário mensal ainda depende do operador.
+
+### Monitor de e-mails — segundo incremento local
+
+Implementado `/gestao/emails`, com navegação compartilhada com revisão profissional,
+login/logout reutilizados e API somente leitura `/api/v1/management/mail/`. Acesso exige
+equipe ativa e permissão própria `accounts.view_mail_monitor`; nenhuma conta real alterada.
+Filtros por situação/ID da conta, paginação e atualização manual; sem destinatários,
+códigos, texto, dados clínicos ou reenvio. Classifica fila, processamento/retry, aceite,
+recusa, tentativas esgotadas, descarte e encerramento legado sem motivo; aceite não é entrega.
+Migração aditiva `accounts/0006_mail_monitor` gerada, exercitada só nos bancos de testes;
+default no banco preserva INSERT de workers antigos. Não é histórico completo: códigos usados
+continuam removidos pelo fluxo existente. Contrato em `docs/authentication.md`.
+240 testes PostgreSQL aprovados; SQLite 240/15 pulados; Ruff, migrações, lint/typecheck/build,
+33 testes frontend e QA desktop/celular com API fictícia aprovados. Sem envio externo novo,
+alteração de credenciais, migração persistente ou deploy. A fila de gestão de consultas
+somente leitura foi implementada no terceiro incremento acima; ações financeiras exigem contrato.
+
+### Confiabilidade de e-mails — primeiro incremento local
+
+Usuário confirmou recebimento pela Brevo e a tela “E-mail confirmado” na hospedagem.
+Após isso autorizou execução por etapas. Implementado localmente o primeiro incremento:
+confirmação distingue código enfileirado de pedidos barrados pelo minuto/hora, com prazo
+informado pelo backend. Pedidos limitados preservam o código anterior; recuperação mantém
+resposta genérica sem enumeração. Sem migração, novas dependências ou troca de provedor.
+232 testes PostgreSQL aprovados; SQLite 232 encontrados/15 pulados; Ruff, migrações,
+lint/typecheck/build e 19 testes públicos aprovados. QA desktop/celular local usa API
+fictícia, sem envio real. Publicação pendente; nenhuma credencial acessada neste incremento.
+O acompanhamento restrito de falhas foi implementado no segundo incremento acima, distinguindo
+fila/aceite pelo provedor de entrega real. Depois, fila de consultas com pendências e aceite
+integrado. Domínio próprio autenticado e teste externo
+de recuperação dependem do operador; não marcá-los como concluídos.
+
 ### Revisão profissional em `/gestao` — implementação local
 
 Primeira etapa do portal administrativo: fila de revisão de cadastros profissionais em `/gestao`, com login próprio e permissões por responsabilidade (`view_review_queue` e `decide_review`). A decisão exige justificativa, versão atual do perfil, CRP digitado na aprovação e bloqueia revisão do próprio cadastro; aprovar publica no catálogo, suspender o retira. Cada decisão gera registro em `ProfessionalReview` (migração `professionals/0006_professional_review`) com responsável, versão, situação anterior, CRP conferido e data. Administração e perfil de atendimento aparecem em colunas separadas no Django Admin; conta de superusuário sem cadastro assistencial deixa de ser exibida como "Paciente". Testes: 229 no PostgreSQL (incluindo concorrência entre dois revisores) e 35 no frontend; lint, typecheck e build aprovados; aprovação fictícia verificada no navegador em desktop e celular. Publicação pendente. Próximas etapas do plano: consultas/suporte, monitoramento de e-mails, conciliação financeira, notas e repasses; calendário financeiro continua indefinido.

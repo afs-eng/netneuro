@@ -46,17 +46,19 @@ def process_batch(stop=None):
         claimed = MailJob.objects.filter(pk=job.pk, due=lease)
         body = message(job)
         if not body:
-            claimed.update(due=None)
+            claimed.update(due=None, processing_result=MailJob.ProcessingResult.OBSOLETE)
             continue
         try:
             if send_mail('NetNeuro | Aviso da sua conta', body, None, [job.user.email]) != 1:
                 raise OSError
-        except BrevoRejected as error:
-            logger.warning('Envio recusado: %s', error)
-            claimed.update(due=None)
+        except BrevoRejected:
+            logger.warning('Envio recusado pelo provedor. Confira credenciais e remetente.')
+            claimed.update(due=None, processing_result=MailJob.ProcessingResult.REJECTED)
         except (OSError, ValueError):
             logger.warning('Falha no envio de e-mail; tentativa %s', job.attempts + 1)
             retry = timezone.now() + timedelta(seconds=30 * 2 ** job.attempts)
-            claimed.update(due=retry if job.attempts < 3 else None)
+            claimed.update(due=retry if job.attempts < 3 else None,
+                           processing_result='' if job.attempts < 3
+                           else MailJob.ProcessingResult.EXHAUSTED)
         else:
-            claimed.update(due=None, sent=timezone.now())
+            claimed.update(due=None, sent=timezone.now(), processing_result='')

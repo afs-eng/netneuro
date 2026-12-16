@@ -59,6 +59,50 @@ class CodeTests(APITestCase):
             self.assertEqual(self.post('reset', email=address).status_code, 202)
         self.assertFalse(MailJob.objects.filter(kind='reset').exists())
 
+    def test_verification_reports_cooldown_without_creating_another_code(self):
+        self.register()
+        self.login()
+        first = MailJob.objects.get()
+        with patch('django.utils.timezone.now', return_value=first.created + timedelta(seconds=20)):
+            response = self.post('verify-email')
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.data['status'], 'minute_limit')
+        self.assertEqual(response.data['retry_after'], 40)
+        self.assertEqual(MailJob.objects.count(), 1)
+        with patch('django.utils.timezone.now', return_value=first.created + timedelta(minutes=1)):
+            response = self.post('verify-email')
+        self.assertEqual(response.data['status'], 'queued')
+        self.assertEqual(response.data['retry_after'], 60)
+        self.assertEqual(MailJob.objects.count(), 2)
+
+    def test_hour_limit_counts_failed_sends_and_expires(self):
+        self.register()
+        self.login()
+        start = MailJob.objects.get().created
+        for minute in range(1, 5):
+            with patch('django.utils.timezone.now', return_value=start + timedelta(minutes=minute)):
+                self.post('verify-email')
+        MailJob.objects.update(due=None)
+        with patch('django.utils.timezone.now', return_value=start + timedelta(minutes=5)):
+            response = self.post('verify-email')
+        self.assertEqual(response.data['status'], 'hour_limit')
+        self.assertEqual(response.data['retry_after'], 55 * 60)
+        self.assertEqual(MailJob.objects.count(), 5)
+        with patch('django.utils.timezone.now', return_value=start + timedelta(hours=1)):
+            response = self.post('verify-email')
+        self.assertEqual(response.data['status'], 'queued')
+
+    def test_reset_response_remains_identical_despite_account_and_limits(self):
+        self.register()
+        self.login()
+        self.post('verify-email', code=self.code())
+        responses = [self.post('reset'), self.post('reset'),
+                     self.post('reset', email='absent@example.invalid')]
+        for response in responses:
+            self.assertEqual(response.status_code, 202)
+            self.assertIsNone(response.data)
+            self.assertNotIn('Retry-After', response)
+
     @override_settings(EMAIL_BACKEND='apps.accounts.brevo.BrevoBackend', BREVO_API_KEY='fake')
     @patch('apps.accounts.brevo.HTTPSConnection')
     def test_brevo_accepts_individual_verification_once(self, connection):

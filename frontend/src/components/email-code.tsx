@@ -25,8 +25,13 @@ export function EmailCode(props: Props) {
       if (!result.ok) throw new Error(await responseError(result))
       if (!code) {
         setAddress(email)
-        setNotice(reset ? 'Se o e-mail estiver confirmado, você receberá um código. Confira também a pasta de spam.'
-          : 'Confira sua caixa de entrada. Aguarde pelo menos um minuto antes de pedir outro código.')
+        if (reset) {
+          setNotice('Se a conta estiver elegível e dentro dos limites de envio, um código será enviado. Confira também o spam. Aguarde pelo menos um minuto antes de pedir outro.')
+        } else {
+          const data: unknown = await result.json().catch(() => null)
+          setNotice(data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string'
+            ? data.detail : 'Solicitação recebida. Isso não confirma o envio ou a entrega. Aguarde pelo menos um minuto antes de pedir outro código.')
+        }
       } else if (reset) props.onReturn(true)
       else window.location.reload()
     } catch (cause) {
@@ -47,6 +52,7 @@ export function EmailCode(props: Props) {
   return <form onSubmit={submit} aria-busy={busy} className="space-y-3 rounded-xl bg-secondary p-4 text-sm">
     <h3 className="text-lg font-semibold">{reset ? 'Recuperar senha' : 'Confirme seu e-mail'}</h3>
     {!reset && <p>Confirme o endereço para recuperar sua senha e receber avisos de agendamento.</p>}
+    {!reset && <p>Limite de 1 código por minuto e 5 por hora, incluindo envios que falharam. Solicitar um novo código invalida o anterior somente quando o novo é gerado.</p>}
     {address && <p className="break-words">{reset ? 'Endereço informado' : 'Solicite ou digite o código para'}: <strong>{address}</strong>. O código vale por 15 minutos.</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" className="!text-destructive">{error}</p>}

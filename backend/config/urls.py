@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.accounts.mail_monitor import MailMonitor
 from apps.accounts.profile import OwnProfileView
 from apps.accounts.views import (
     CsrfView,
@@ -26,6 +27,7 @@ from apps.patients.care_views import (
     ProfessionalRelationshipActionView,
     ProfessionalRelationshipView,
 )
+from apps.patients.management_consultations import ConsultationQueue, ConsultationQueueDetail
 from apps.patients.paypal_views import PayPalSandboxWebhookView
 from apps.patients.record_views import (
     DraftDetailView,
@@ -47,6 +49,11 @@ router.register("professionals", ProfessionalViewSet, basename="professional")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path('api/v1/management/consultations/', ConsultationQueue.as_view(),
+         name='consultation-queue'),
+    path('api/v1/management/consultations/<int:pk>/', ConsultationQueueDetail.as_view(),
+         name='consultation-queue-detail'),
+    path('api/v1/management/mail/', MailMonitor.as_view(), name='mail-monitor'),
     path('api/v1/management/reviews/', ReviewQueue.as_view(), name='review-queue'),
     path('api/v1/management/reviews/<int:pk>/', ReviewDetail.as_view(), name='review-detail'),
     path("api/v1/health/", HealthView.as_view(), name="health"),

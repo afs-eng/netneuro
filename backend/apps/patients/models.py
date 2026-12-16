@@ -250,6 +250,9 @@ class Consultation(models.Model):
 
     class Meta:
         ordering = ("-starts_at", "-pk")
+        permissions = [
+            ('view_consultation_queue', 'Pode consultar pendências operacionais de consultas'),
+        ]
         indexes = [models.Index(fields=("status", "starts_at"), name="consultation_occupied")]
         constraints = [
             models.CheckConstraint(condition=(

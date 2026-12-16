@@ -5,7 +5,7 @@
 Configuração local para OpenCode V2, sem alterar modelos, provedores, chaves ou configuração global. Não adiciona IA ao atendimento clínico e não autoriza envio de dados de pacientes a serviços externos.
 
 - `AGENTS.md`: arquitetura, regras comerciais, segurança e comandos de verificação.
-- `.opencode/skills/*/SKILL.md`: sete workflows especializados, adaptados a este projeto e carregados sob demanda.
+- `.opencode/skills/*/SKILL.md`: workflows especializados, adaptados a este projeto e carregados sob demanda.
 - `opencode.json`: MCPs e permissões locais.
 - `.opencode/playwright.json`: navegador isolado e preferências de teste.
 
@@ -22,6 +22,18 @@ Não foram instalados pacotes externos, plugins ou agentes autônomos. A skill d
 | `netneuro-security` | Autenticação, arquivos, privacidade e dados clínicos |
 | `netneuro-payments` | Recebimentos, webhooks, notas e repasses |
 | `netneuro-crp-verification` | Descoberta de API oficial, revisão manual de CRP, identidade e histórico de verificações |
+| `netneuro-experience-architecture` | Separação das jornadas e navegação |
+| `netneuro-intelligent-clinical-record` | Prontuário longitudinal, autoria e histórico |
+| `netneuro-differential-review` | Segurança de diffs/commits e impacto nos consumidores |
+| `netneuro-variant-analysis` | Variantes de uma causa raiz conhecida |
+| `netneuro-supply-chain-review` | Manifestos/lockfiles npm/PyPI e advisories autorizados |
+| `netneuro-threat-model` | Fronteiras de confiança e caminhos de abuso |
+
+As quatro skills de auditoria são **adaptações locais**, não instalações integrais
+dos plugins. Fontes fixadas, licenças, limitações e avaliação dos seis links
+fornecidos estão em [Skills de segurança](security-skills.md). Não instalam scanners,
+executam correções ou autorizam transmissão externa. Snyk Studio MCP e Agent Scan
+continuam não instalados; `opencode.json` não foi alterado nesta configuração.
 
 ### Verificação de CRP
 

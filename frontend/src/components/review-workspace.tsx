@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { requestSession, responseError } from '@/lib/session-api'
+import { MailMonitorPanel } from '@/components/mail-monitor'
+import { ConsultationQueuePanel } from '@/components/consultation-queue'
 
 const path = '/api/v1/management/reviews/'
 const input = 'mt-1 block min-h-11 w-full min-w-0 rounded-md border border-input bg-white px-3 py-2 text-base font-normal'
@@ -42,7 +44,7 @@ function Pagination({ data, go }: { data: Page; go: (page: number) => void }) {
   </div>
 }
 
-export function ReviewWorkspace() {
+export function ReviewWorkspace({ section = 'reviews' }: { section?: 'reviews' | 'mail' | 'consultations' }) {
   const [session, setSession] = useState<{ id: number } | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -80,7 +82,7 @@ export function ReviewWorkspace() {
       : <p role="status">Consultando sessão…</p> : session === null ? (
       <form className={`${panel} mx-auto mt-6 max-w-md`} onSubmit={authenticate}>
         <h1 className="text-2xl font-semibold">Acesso à gestão</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Entre com a conta da equipe para revisar cadastros profissionais.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Entre com a conta da equipe. Cada seção exige sua própria permissão.</p>
         <fieldset disabled={busy} className="mt-6 grid gap-4 text-sm font-medium">
           <label>Usuário ou e-mail<input className={input} autoComplete="username" name="login" required maxLength={254} /></label>
           <label>Senha<input className={input} autoComplete="current-password" name="password" type="password" required maxLength={128} /></label>
@@ -89,10 +91,11 @@ export function ReviewWorkspace() {
       </form>
     ) : <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Revisão profissional</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{section === 'mail' ? 'Monitor de e-mails' : section === 'consultations' ? 'Consultas com pendências' : 'Revisão profissional'}</h1>
         <Button variant="outline" disabled={busy} onClick={() => authenticate()}>Sair da conta</Button>
       </div>
-      <Reviews key={session.id} />
+      {section === 'mail' ? <MailMonitorPanel key={session.id} /> : section === 'consultations'
+        ? <ConsultationQueuePanel key={session.id} /> : <Reviews key={session.id} />}
     </>}
   </>
 }

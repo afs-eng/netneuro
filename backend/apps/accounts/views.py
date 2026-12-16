@@ -22,6 +22,7 @@ from apps.patients.serializers import StrictInputSerializer
 from .models import MailJob, User
 from .notifications import CODE_LIFETIME, code_for, eligible, fingerprint, queue_code
 from .serializers import CurrentUserSerializer, LoginSerializer, RegistrationSerializer
+from .throttles import LoginIdentityThrottle
 
 
 class HealthView(APIView):
@@ -90,6 +91,7 @@ class RegisterView(PublicAuthView):
 
 class LoginView(PublicAuthView):
     throttle_scope = "login"
+    throttle_classes = [ScopedRateThrottle, LoginIdentityThrottle]
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -140,7 +142,22 @@ class EmailCodeView(PublicAuthView):
             accounts = accounts.filter(pk=request.user.pk)
         user = accounts.filter(email_key=Lower(Value(data['email']))).first()
         if 'code' not in data:
-            queue_code(user, self.kind)
+            outcome, wait = queue_code(user, self.kind)
+            if self.kind == 'verify':
+                messages = {
+                    'queued': ('Código colocado na fila de envio. A entrega ainda não está '
+                               'confirmada. Confira também o spam. Novo pedido após 60 segundos.'),
+                    'minute_limit': (f'Nenhum novo código foi gerado. Aguarde {wait} segundos '
+                                     'antes de solicitar outro. '
+                                     'O código anterior não foi alterado.'),
+                    'hour_limit': (f'Limite de 5 códigos por hora atingido, incluindo envios que '
+                                   'falharam. Nenhum novo código foi gerado. '
+                                   f'Tente em {wait} segundos.'),
+                    'ineligible': 'Recarregue seus dados para conferir o e-mail e sua confirmação.',
+                }
+                return Response({'status': outcome, 'retry_after': wait,
+                                 'detail': messages[outcome]},
+                                status=409 if outcome == 'ineligible' else 202)
             return Response(status=202)
 
         invalid = Response({'detail': 'Código inválido ou expirado. Solicite outro código.'},

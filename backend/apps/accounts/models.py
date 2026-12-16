@@ -35,6 +35,12 @@ class User(AbstractUser):
 
 
 class MailJob(models.Model):
+    class ProcessingResult(models.TextChoices):
+        REJECTED = 'rejected', 'Recusado pelo provedor'
+        EXHAUSTED = 'exhausted', 'Tentativas esgotadas'
+        OBSOLETE = 'obsolete', 'Obsoleto ou inelegível'
+        SUPERSEDED = 'superseded', 'Substituído por novo código'
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     kind = models.CharField(max_length=32)
     event = models.ForeignKey('patients.ConsultationEvent', null=True, on_delete=models.CASCADE)
@@ -44,8 +50,13 @@ class MailJob(models.Model):
     sent = models.DateTimeField(null=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     failures = models.PositiveSmallIntegerField(default=0)
+    processing_result = models.CharField(
+        max_length=16, choices=ProcessingResult.choices, blank=True,
+        default='', db_default='', editable=False,
+    )
 
     class Meta:
+        permissions = [('view_mail_monitor', 'Pode consultar o monitor operacional de e-mails')]
         constraints = [models.UniqueConstraint(
             fields=['user', 'kind', 'event'], name='unique_event_mail',
         )]

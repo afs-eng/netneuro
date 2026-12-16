@@ -7,13 +7,13 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.parsers import JSONParser
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.patients.models import Consultation
 from apps.patients.serializers import StrictInputSerializer
+from config.parsers import BoundedJSONParser
 
 from .models import Professional, ProfessionalReview
 
@@ -70,7 +70,7 @@ def detail(profile, user, page=1):
 @method_decorator(never_cache, name='dispatch')
 class ReviewBase(APIView):
     permission_classes = [IsAuthenticated, ReviewAccess]
-    parser_classes = [JSONParser]
+    parser_classes = [BoundedJSONParser]
 
 
 class ReviewQueue(ReviewBase):

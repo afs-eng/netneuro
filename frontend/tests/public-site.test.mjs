@@ -110,6 +110,21 @@ async function html(path) {
   return response.text()
 }
 
+test('gestão e monitor compartilham navegação sem renderizar mensagens privadas no SSR', async () => {
+  for (const path of ['/gestao', '/gestao/emails', '/gestao/consultas']) {
+    const page = await html(path)
+    assert.match(page, /aria-label="Seções da gestão"/)
+    assert.match(page, /href="\/gestao\/emails"/)
+    assert.match(page, /href="\/gestao"/)
+    assert.match(page, /href="\/gestao\/consultas"/)
+    assert.match(page, /Consultando sessão/)
+    assert.equal((page.match(/<main[ >]/g) || []).length, 1)
+    assert.doesNotMatch(page, /Mensagem #[0-9]/)
+    assert.doesNotMatch(page, /Consulta #[0-9]/)
+    assert.doesNotMatch(page, /synthetic-fingerprint|test@example\.invalid/)
+  }
+})
+
 test('site público renderiza catálogo no servidor, sem seletor demonstrativo', async () => {
   const page = await html('/psicologas')
   assert.match(page, /Encontre sua psicóloga/)
