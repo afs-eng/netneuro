@@ -317,3 +317,15 @@ class PayPalSandboxOrder(models.Model):
     order_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
     capture_key = models.UUIDField(default=uuid.uuid4, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AsaasSandboxPayment(models.Model):
+    """Intenção durável antes do POST. Sem payload, documento ou dados do paciente."""
+
+    consultation = models.OneToOneField(Consultation, on_delete=models.PROTECT)
+    customer_id = models.CharField(max_length=128, editable=False)
+    payment_id = models.CharField(max_length=128, unique=True, null=True, editable=False)
+    due_date = models.DateField(editable=False)
+    creation_started_at = models.DateTimeField(auto_now_add=True)
+    # Primeiro RECEIVED verificado no sandbox, não horário bancário da liquidação.
+    first_received_at = models.DateTimeField(null=True, editable=False)

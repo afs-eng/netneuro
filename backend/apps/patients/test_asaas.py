@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from decimal import Decimal
 from http.client import HTTPException
 from unittest.mock import patch
@@ -168,4 +169,50 @@ class AsaasSandboxClientTests(SimpleTestCase):
                 with self.assertLogs("apps.patients.asaas", level="WARNING"), \
                         self.assertRaises(AsaasUnavailable):
                     client.get_balance()
+        connection.assert_not_called()
+
+    def test_create_pix_uses_exact_cents_and_only_allowed_post(self, connection):
+        self.response(connection, {"id": "pay_synthetic1"}, status=201)
+        AsaasSandboxClient().create_pix_payment(
+            customer_id="cus_synthetic", reference="synthetic-reference", amount_cents=10001,
+            due_date=date(2026, 12, 20),
+        )
+        call = connection.return_value.request.call_args
+        self.assertEqual(call.args, ("POST", "/v3/payments"))
+        data = json.loads(call.kwargs["body"], parse_float=Decimal)
+        self.assertEqual(data, {"customer": "cus_synthetic", "billingType": "PIX",
+                               "externalReference": "synthetic-reference",
+                               "value": Decimal("100.01"),
+                               "dueDate": "2026-12-20"})
+        connection.assert_called_once_with("api-sandbox.asaas.com", timeout=12)
+
+    def test_qr_and_recovery_use_only_narrow_get_endpoints(self, connection):
+        self.response(connection, {"payload": "SYNTHETIC"})
+        client = AsaasSandboxClient()
+        client.get_pix_qr_code("pay_synthetic1")
+        self.assertEqual(connection.return_value.request.call_args.args,
+                         ("GET", "/v3/payments/pay_synthetic1/pixQrCode"))
+        self.response(connection, {"data": [], "totalCount": 0, "hasMore": False})
+        client.find_payments("synthetic-reference")
+        self.assertEqual(connection.return_value.request.call_args.args,
+                         ("GET", "/v3/payments?externalReference=synthetic-reference&limit=2"))
+
+    def test_create_validation_and_transfer_mutations_never_open_connection(self, connection):
+        client = AsaasSandboxClient()
+        for changed in ({"amount_cents": True}, {"amount_cents": 1.5}, {"amount_cents": 0},
+                        {"reference": "../other"}, {"customer_id": "cus?other"},
+                        {"due_date": "2026-12-20"}):
+            data = {"customer_id": "cus_synthetic", "reference": "synthetic-reference",
+                    "amount_cents": 10000, "due_date": date(2026, 12, 20), **changed}
+            with (self.subTest(field=list(changed)),
+                  self.assertLogs("apps.patients.asaas", level="WARNING"),
+                  self.assertRaises(AsaasUnavailable)):
+                client.create_pix_payment(**data)
+        for method, path, body in (("POST", "/v3/transfers", b"{}"),
+                                   ("DELETE", "/v3/payments/pay_synthetic1", None),
+                                   ("GET", "https://api.asaas.com/v3/payments", None)):
+            with (self.subTest(method=method),
+                  self.assertLogs("apps.patients.asaas", level="WARNING"),
+                  self.assertRaises(AsaasUnavailable)):
+                client._send(method, path, "test", body=body)
         connection.assert_not_called()

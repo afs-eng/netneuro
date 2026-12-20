@@ -17,7 +17,7 @@ from rest_framework.exceptions import APIException
 
 from . import bookings
 from .care_views import Conflict
-from .models import Consultation, PayPalSandboxOrder
+from .models import AsaasSandboxPayment, Consultation, PayPalSandboxOrder
 
 API_ORIGIN = "https://api-m.sandbox.paypal.com"
 logger = logging.getLogger(__name__)
@@ -139,6 +139,8 @@ def checkout(row):
         if current.status != "reserved" or current.expires_at <= timezone.now():
             raise Conflict("A reserva expirou ou não está aguardando pagamento.")
         bookings.require_eligible(patient, profile, link)
+        if AsaasSandboxPayment.objects.filter(consultation=current).exists():
+            raise Conflict("Reserva com Pix iniciado. Verifique esse pagamento antes de mudar.")
         order, _ = PayPalSandboxOrder.objects.get_or_create(consultation=current)
     if order.order_id:
         data = client.request("GET", f"/v2/checkout/orders/{order.order_id}")

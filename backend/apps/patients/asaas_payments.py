@@ -1,0 +1,146 @@
+"""Cobrança Pix local de sandbox, sem captura, transferência ou confirmação pelo navegador."""
+
+from decimal import Decimal, InvalidOperation
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from apps.professionals.availability import BRASILIA
+
+from . import bookings
+from .asaas import IDENTIFIER, SANDBOX_KEY, AsaasSandboxClient, require_sandbox, unavailable
+from .care_views import Conflict
+from .models import AsaasSandboxPayment, PayPalSandboxOrder
+
+
+def available():
+    return bool(settings.DEBUG and settings.ASAAS_SANDBOX_ENABLED
+                and SANDBOX_KEY.fullmatch(settings.ASAAS_SANDBOX_API_KEY)
+                and settings.ASAAS_SANDBOX_CUSTOMER_ID.startswith("cus_")
+                and IDENTIFIER.fullmatch(settings.ASAAS_SANDBOX_CUSTOMER_ID))
+
+
+def validate_payment(data, row, order, payment_id=None):
+    try:
+        amount = data["value"]
+        valid = (
+            isinstance(data["id"], str) and IDENTIFIER.fullmatch(data["id"])
+            and (payment_id is None or data["id"] == payment_id)
+            and data["customer"] == order.customer_id
+            and data["externalReference"] == str(row.checkout_reference)
+            and data["billingType"] == "PIX" and row.currency == "BRL"
+            and type(amount) in (int, Decimal) and Decimal(amount).is_finite()
+            and Decimal(amount) * 100 == row.amount_cents
+            and data["dueDate"] == order.due_date.isoformat()
+            and data.get("deleted", False) is False
+            and not data.get("refunds") and not data.get("split")
+        )
+    except (KeyError, TypeError, InvalidOperation):
+        valid = False
+    if not valid:
+        raise Conflict("Cobrança Pix incompatível. Nenhum pagamento presumido; requer conciliação.")
+
+
+def recover_payment(client, row, order):
+    if order.payment_id:
+        return order.payment_id
+    result = client.find_payments(str(row.checkout_reference))
+    matches = result.get("data")
+    if (result.get("totalCount") != 1 or result.get("hasMore") is not False
+            or not isinstance(matches, list) or len(matches) != 1
+            or not isinstance(matches[0], dict)):
+        raise Conflict("Criação do Pix ainda incerta ou divergente. Não pague novamente; "
+                       "aguarde e tente verificar ou procure o suporte.")
+    validate_payment(matches[0], row, order)
+    store_payment_id(order, matches[0]["id"])
+    return order.payment_id
+
+
+def store_payment_id(order, payment_id):
+    with transaction.atomic():
+        stored = AsaasSandboxPayment.objects.select_for_update().get(pk=order.pk)
+        if stored.payment_id and stored.payment_id != payment_id:
+            raise Conflict("Cobranças divergentes. Requer conciliação antes de continuar.")
+        stored.payment_id = payment_id
+        stored.save(update_fields=["payment_id"])
+    order.payment_id = payment_id
+
+
+def require_pending(row, patient, profile, link):
+    if (row.status != "reserved" or row.expires_at <= timezone.now()
+            or row.payment_status != "not_configured" or row.needs_review):
+        raise Conflict("Reserva expirada ou alterada. Confira as consultas antes de pagar.")
+    bookings.require_eligible(patient, profile, link)
+    if not patient.cpf_digest or not patient.phone:
+        raise Conflict("Complete os dados do paciente antes de preparar o pagamento.")
+
+
+def checkout(row):
+    require_sandbox()
+    customer = settings.ASAAS_SANDBOX_CUSTOMER_ID
+    if not customer or not IDENTIFIER.fullmatch(customer) or not customer.startswith("cus_"):
+        raise unavailable("config", "missing_synthetic_customer")
+    # Claim durável: apenas quem cria a intenção pode enviar um único POST ao Asaas.
+    # Repetições recuperam por referência, nunca supõem que ausência/timeout permite repostar.
+    with transaction.atomic():
+        current, patient, profile, link = bookings.lock_consultation(row)
+        require_pending(current, patient, profile, link)
+        if PayPalSandboxOrder.objects.filter(consultation=current).exists():
+            raise Conflict("Reserva com PayPal iniciado. Verifique esse pagamento antes de mudar.")
+        order, created = AsaasSandboxPayment.objects.get_or_create(
+            consultation=current,
+            defaults={"customer_id": customer, "due_date": timezone.localdate(timezone=BRASILIA)},
+        )
+    client = AsaasSandboxClient()
+    if created:
+        data = client.create_pix_payment(
+            customer_id=order.customer_id, reference=str(row.checkout_reference),
+            amount_cents=row.amount_cents, due_date=order.due_date,
+        )
+        validate_payment(data, row, order)
+        store_payment_id(order, data["id"])
+    payment_id = recover_payment(client, row, order)
+    data = client.get_payment(payment_id)
+    validate_payment(data, row, order, payment_id)
+    if data.get("status") != "PENDING":
+        raise Conflict("Cobrança não está pendente. Use Verificar Pix antes de tentar novamente.")
+    qr = client.get_pix_qr_code(payment_id)
+    payload = qr.get("payload")
+    if (not isinstance(payload, str) or not 1 <= len(payload) <= 8192
+            or not all(32 <= ord(char) <= 126 for char in payload)):
+        raise unavailable("pix_qr", "invalid_response")
+    # Rede fora da transação; reconferir o prazo e a autorização antes de entregar o código.
+    with transaction.atomic():
+        current, patient, profile, link = bookings.lock_consultation(row)
+        require_pending(current, patient, profile, link)
+    return {"environment": "sandbox", "payment_id": payment_id, "payload": payload,
+            "expires_at": current.expires_at.isoformat()}
+
+
+def verify_payment(row):
+    require_sandbox()
+    order = AsaasSandboxPayment.objects.filter(consultation=row).first()
+    if order is None:
+        raise Conflict("Nenhum Pix Asaas iniciado para esta reserva.")
+    client = AsaasSandboxClient()
+    payment_id = recover_payment(client, row, order)
+    data = client.get_payment(payment_id)
+    validate_payment(data, row, order, payment_id)
+    if data.get("status") != "RECEIVED":
+        raise Conflict("Pix ainda não recebido no Asaas Sandbox. Nenhum pagamento presumido.")
+    with transaction.atomic():
+        current, _, _, _ = bookings.lock_consultation(row)
+        order = AsaasSandboxPayment.objects.select_for_update().get(pk=order.pk)
+        if order.first_received_at is None:
+            # Sandbox não fornece hora bancária no paymentDate. Usar a primeira observação
+            # local, conservadora: recebimento observado após expiração entra em análise.
+            order.first_received_at = timezone.now()
+            order.save(update_fields=["first_received_at"])
+        bookings.apply_verified_payment(
+            checkout_reference=current.checkout_reference, provider="asaas-sandbox",
+            payment_id=payment_id, amount_cents=current.amount_cents, currency=current.currency,
+            paid_at=order.first_received_at,
+        )
+    row.refresh_from_db()
+    return row

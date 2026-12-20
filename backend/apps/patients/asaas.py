@@ -1,10 +1,12 @@
-"""Transporte Asaas sandbox, somente leitura e sem confirmação financeira local."""
+"""Transporte Asaas sandbox. Nunca envia transferências ou seleciona produção."""
 
 import json
 import logging
 import re
+from datetime import date
 from decimal import Decimal
 from http.client import HTTPException, HTTPSConnection
+from urllib.parse import urlencode
 
 from django.conf import settings
 from rest_framework.exceptions import APIException
@@ -44,7 +46,6 @@ class AsaasSandboxClient:
         require_sandbox()
 
     def _get(self, resource, identifier=None):
-        key = require_sandbox()
         if resource == "balance" and identifier is None:
             path = "/v3/finance/balance"
         elif (resource in ("payments", "transfers") and isinstance(identifier, str)
@@ -52,31 +53,48 @@ class AsaasSandboxClient:
             path = f"/v3/{resource}/{identifier}"
         else:
             raise unavailable("request", "invalid_resource")
+        return self._send("GET", path, resource, expected_id=identifier)
+
+    def _send(self, method, path, stage, *, body=None, expected_id=None):
+        key = require_sandbox()
+        # Mesmo métodos internos não aceitam host, caminho ou operação arbitrária.
+        readable = re.fullmatch(
+            r"/v3/(finance/balance|transfers/[A-Za-z0-9_-]{1,128}"
+            r"|payments/[A-Za-z0-9_-]{1,128}(/pixQrCode)?"
+            r"|payments\?externalReference=[A-Za-z0-9_-]{1,128}&limit=2)", path,
+        )
+        if not ((method == "GET" and readable and body is None)
+                or (method == "POST" and path == "/v3/payments" and isinstance(body, bytes))):
+            raise unavailable("request", "invalid_resource")
         connection = HTTPSConnection("api-sandbox.asaas.com", timeout=12)
         try:
-            # GET sem corpo; HTTPSConnection não segue redirects nem usa proxy de ambiente.
-            connection.request("GET", path, headers={
+            headers = {
                 "access_token": key,
                 "User-Agent": "NetNeuro-Sandbox/1.0",
                 "Accept": "application/json",
                 "Content-Type": "application/json",
-            })
+            }
+            # HTTPSConnection não segue redirects nem usa proxy de ambiente.
+            if body is None:
+                connection.request(method, path, headers=headers)
+            else:
+                connection.request(method, path, body=body, headers=headers)
             response = connection.getresponse()
-            if response.status != 200:
-                raise unavailable(resource, f"http_{response.status:d}")
+            if response.status not in ((200, 201) if method == "POST" else (200,)):
+                raise unavailable(stage, f"http_{response.status:d}")
             payload = response.read(MAX_RESPONSE_BYTES + 1)
             if len(payload) > MAX_RESPONSE_BYTES:
                 raise ValueError
             data = json.loads(payload, parse_float=Decimal, parse_constant=reject_constant)
             if not isinstance(data, dict):
                 raise ValueError
-            if identifier is not None and data.get("id") != identifier:
+            if expected_id is not None and data.get("id") != expected_id:
                 raise ValueError
             return data
         except (HTTPException, OSError):
-            raise unavailable(resource, "connection") from None
+            raise unavailable(stage, "connection") from None
         except (ValueError, RecursionError):
-            raise unavailable(resource, "invalid_response") from None
+            raise unavailable(stage, "invalid_response") from None
         finally:
             connection.close()
 
@@ -88,3 +106,27 @@ class AsaasSandboxClient:
 
     def get_transfer(self, transfer_id):
         return self._get("transfers", transfer_id)
+
+    def get_pix_qr_code(self, payment_id):
+        if not isinstance(payment_id, str) or not IDENTIFIER.fullmatch(payment_id):
+            raise unavailable("request", "invalid_resource")
+        return self._send("GET", f"/v3/payments/{payment_id}/pixQrCode", "pix_qr")
+
+    def find_payments(self, reference):
+        if not isinstance(reference, str) or not IDENTIFIER.fullmatch(reference):
+            raise unavailable("request", "invalid_resource")
+        query = urlencode({"externalReference": reference, "limit": 2})
+        return self._send("GET", "/v3/payments?" + query, "find_payments")
+
+    def create_pix_payment(self, *, customer_id, reference, amount_cents, due_date):
+        if (not isinstance(customer_id, str) or not IDENTIFIER.fullmatch(customer_id)
+                or not isinstance(reference, str) or not IDENTIFIER.fullmatch(reference)
+                or type(amount_cents) is not int or not 0 < amount_cents <= 2_147_483_647
+                or type(due_date) is not date):
+            raise unavailable("request", "invalid_resource")
+        data = {"customer": customer_id, "billingType": "PIX", "externalReference": reference,
+                "dueDate": due_date.isoformat()}
+        # Número JSON em reais com centavos exatos; não usar float ou Decimal->float.
+        amount = f"{amount_cents // 100}.{amount_cents % 100:02d}"
+        body = (json.dumps(data)[:-1] + f', "value": {amount}}}').encode()
+        return self._send("POST", "/v3/payments", "create_payment", body=body)

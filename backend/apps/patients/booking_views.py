@@ -9,7 +9,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from . import bookings, paypal
+from . import asaas_payments, bookings, paypal
 from .care_views import Conflict
 from .models import CareRelationship, Consultation, ConsultationEvent
 from .serializers import StrictInputSerializer
@@ -57,6 +57,8 @@ class ConsultationOutput(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     events = EventOutput(many=True, read_only=True)
     paypal_checkout_started = serializers.SerializerMethodField()
+    asaas_checkout_started = serializers.SerializerMethodField()
+    checkout_provider = serializers.SerializerMethodField()
     patient_contact_allowed = serializers.SerializerMethodField()
     contact_opens_at = serializers.SerializerMethodField()
 
@@ -70,6 +72,16 @@ class ConsultationOutput(serializers.ModelSerializer):
         order = getattr(obj, "paypalsandboxorder", None)
         return bool(order and order.order_id)
 
+    def get_asaas_checkout_started(self, obj):
+        return getattr(obj, "asaassandboxpayment", None) is not None
+
+    def get_checkout_provider(self, obj):
+        if getattr(obj, "asaassandboxpayment", None) is not None:
+            return "asaas-sandbox"
+        if getattr(obj, "paypalsandboxorder", None) is not None:
+            return "paypal-sandbox"
+        return None
+
     def get_status(self, obj):
         if obj.status == "reserved" and obj.expires_at <= timezone.now():
             return "expired"
@@ -81,13 +93,19 @@ class ConsultationOutput(serializers.ModelSerializer):
                   "ends_at", "expires_at", "status", "payment_status", "amount_cents",
                   "professional_cents", "currency", "policy_version", "policy_accepted_at",
                   "revision", "needs_review", "events", "paypal_checkout_started",
-                  "patient_contact_allowed", "contact_opens_at")
+                  "patient_contact_allowed", "contact_opens_at", "asaas_checkout_started",
+                  "checkout_provider")
 
 
 @method_decorator(never_cache, name="dispatch")
 class ConsultationListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = ConsultationOutput
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        response.data["asaas_pix_available"] = asaas_payments.available()
+        return response
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -106,6 +124,7 @@ class ConsultationListView(generics.ListAPIView):
         return Consultation.objects.filter(scope).select_related(
             "direct_patient", "direct_professional",
             "relationship__patient", "relationship__professional", "paypalsandboxorder",
+            "asaassandboxpayment",
         ).prefetch_related("events")
 
     def post(self, request):
@@ -133,19 +152,26 @@ class ConsultationActionView(ConsultationListView):
     def post(self, request, pk):
         professional = request.user.role == "professional"
         if (self.action == "outcome" and not professional
-                or self.action in ("reschedule", "checkout", "verify-payment", "contact-consent")
+                or self.action in ("reschedule", "checkout", "verify-payment", "contact-consent",
+                                   "asaas-checkout", "asaas-verify-payment")
                 and professional):
             raise PermissionDenied("Esta operação não está disponível para seu perfil.")
         row = get_object_or_404(self.get_queryset(), pk=pk)
         input_type = {"reschedule": RescheduleInput, "outcome": OutcomeInput,
                       "contact-consent": ContactConsentInput,
                       "checkout": StrictInputSerializer, "room": StrictInputSerializer,
-                      "contact": StrictInputSerializer, "verify-payment": StrictInputSerializer}
+                      "contact": StrictInputSerializer, "verify-payment": StrictInputSerializer,
+                      "asaas-checkout": StrictInputSerializer,
+                      "asaas-verify-payment": StrictInputSerializer}
         serializer = input_type.get(self.action, ChangeInput)(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         if self.action == "verify-payment":
             return Response(ConsultationOutput(paypal.verify_payment(row)).data)
+        if self.action == "asaas-checkout":
+            return Response(asaas_payments.checkout(row))
+        if self.action == "asaas-verify-payment":
+            return Response(ConsultationOutput(asaas_payments.verify_payment(row)).data)
         if self.action == "contact-consent":
             updated = bookings.change_contact_consent(row, request.user, **data)
             return Response(ConsultationOutput(updated).data)
