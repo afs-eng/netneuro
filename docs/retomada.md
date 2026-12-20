@@ -1,8 +1,34 @@
 # Ponto de retomada — NetNeuro
 
-Atualizado em 15/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
+Atualizado em 20/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
 
 ## Objetivo ativo
+
+### Asaas escolhido — primeiro incremento local, somente leitura
+
+Usuário pediu completar financeiro/notas, documentos/assinatura, vídeo e menores,
+confirmou repasse automático por Pix e escolheu Asaas. Contrato e pendências em
+`docs/asaas.md`: não equivale a contratação nem autorização de dinheiro real.
+Implementado cliente interno GET de saldo/cobrança/transferência, somente sandbox
+local, com opt-in desligado por padrão, DEBUG exigido e bloqueio de chave Live.
+HTTPS fixo sem redirects, timeout/limite de corpo, Decimal e erros sanitizados;
+nenhuma rota/tarefa nova ou mudança no checkout PayPal. Chave lida literalmente
+para preservar `$`; configuração de testes limpa credenciais/opt-in.
+Sem novas dependências, migrações, alteração de banco, acesso a `.env`, conta externa,
+chamada Asaas, commit, push ou deploy nesta etapa. O Git estava limpo no início;
+as anotações históricas abaixo sobre mudanças não commitadas não descrevem essa retomada.
+Próximos incrementos: chave Pix privada/titularidade, extrato/lançamentos, fechamento
+e notas privadas antes de adicionar envio automático persistente e conciliável.
+Calendário inicial aceito na conversa está documentado; regra de pagamento após
+nota atrasada, enquadramento/habilitação da conta e condições comerciais seguem pendentes.
+Demais frentes clínicas não foram liberadas nem implementadas neste incremento.
+Verificação: `uv run ruff check .` aprovado; suíte
+`uv run python manage.py test --settings=config.test_settings` encontrou 274 testes,
+259 aprovados/15 pulados; `makemigrations --check --dry-run` com o mesmo settings
+sem alterações; `git diff --check` aprovado. São 13 testes novos (12 do cliente e
+um de configuração). Sem PostgreSQL, navegador ou build frontend nesta etapa:
+não houve mudança em SQL, transações, modelos, rotas ou interface. Sem cobertura
+percentual medida ou evidência externa do Asaas; transporte inteiramente simulado.
 
 ### Aceite integrado — validação local concluída
 

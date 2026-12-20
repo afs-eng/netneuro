@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -38,6 +39,11 @@ PAYPAL_SANDBOX_CLIENT_SECRET = env("PAYPAL_SANDBOX_CLIENT_SECRET", default="").s
 PAYPAL_SANDBOX_MERCHANT_ID = env("PAYPAL_SANDBOX_MERCHANT_ID", default="").strip()
 PAYPAL_SANDBOX_RETURN_ORIGIN = env("PAYPAL_SANDBOX_RETURN_ORIGIN", default="").strip()
 PAYPAL_SANDBOX_WEBHOOK_ID = env("PAYPAL_SANDBOX_WEBHOOK_ID", default="").strip()
+# Base Asaas opt-in, somente leitura local. O cliente bloqueia DEBUG=false e chaves Live.
+# Não substitui o checkout PayPal nem habilita cobranças, transferências ou prontuários.
+ASAAS_SANDBOX_ENABLED = env.bool("ASAAS_SANDBOX_ENABLED", default=False)
+# Leitura literal: a chave começa com $, que não pode ser tratada como referência de env.
+ASAAS_SANDBOX_API_KEY = os.environ.get("ASAAS_SANDBOX_API_KEY", "").strip()
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 if not DEBUG and (SECRET_KEY.startswith("dev-only") or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured("Configure uma DJANGO_SECRET_KEY forte para produção.")

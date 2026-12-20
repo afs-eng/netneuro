@@ -14,6 +14,11 @@ completo e profissionais aprovadas, sem lista de IDs. Use dados fictícios:
 Backup/restauração do banco existente precisam ser confirmados antes do push que
 executará migrações. Este modo amplia a restrição histórica de reservas somente locais.
 
+Asaas foi escolhido para o futuro recebimento e repasse mensal via Pix. O
+[primeiro incremento](docs/asaas.md) é somente transporte de leitura no sandbox local,
+desativado por padrão: não cria cobranças, não envia Pix e não substitui o checkout
+PayPal existente. Cadastro de chaves, financeiro, notas e repasses continuam pendentes.
+
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
 
 O [núcleo de reservas e consultas adultas](docs/consultations.md) permite escolher horário, reservar, cancelar e remarcar em desenvolvimento e homologação. A confirmação exige pagamento de teste pelo PayPal Sandbox. Não há dinheiro real, Pix, reembolso efetivo ou videochamada integrada.

@@ -78,6 +78,22 @@ class CsrfSettingsTests(SimpleTestCase):
             "DJANGO_TRUST_PROXY_SSL_HEADER": "true",
         }
 
+    def test_asaas_is_opt_in_and_does_not_replace_paypal_or_enable_clinical_access(self):
+        for debug in (True, False):
+            defaults = self.load_settings(debug=debug)
+            self.assertFalse(defaults["ASAAS_SANDBOX_ENABLED"])
+            self.assertEqual(defaults["ASAAS_SANDBOX_API_KEY"], "")
+            configured = self.load_settings(debug=debug, extra={
+                "ASAAS_SANDBOX_ENABLED": "true",
+                "ASAAS_SANDBOX_API_KEY": "$aact_hmlg_synthetic-key",
+                "aact_hmlg_synthetic-key": "must-not-be-resolved",
+            })
+            self.assertTrue(configured["ASAAS_SANDBOX_ENABLED"])
+            self.assertEqual(configured["ASAAS_SANDBOX_API_KEY"], "$aact_hmlg_synthetic-key")
+            self.assertEqual(configured["PAYPAL_SANDBOX_CLIENT_ID"], "")
+            self.assertEqual(configured["BOOKINGS_ENABLED"], debug)
+            self.assertEqual(configured["CLINICAL_DRAFTS_ENABLED"], debug)
+
     def test_explicit_hosted_sandbox_keeps_clinical_and_security_guards(self):
         configured = self.load_settings(debug=False, extra=self.sandbox_environment())
         self.assertTrue(configured["BOOKINGS_ENABLED"])
