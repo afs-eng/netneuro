@@ -28,12 +28,24 @@ def unavailable(stage, reason):
     return AsaasUnavailable()
 
 
-def require_sandbox():
+def sandbox_enabled():
+    # O modo hospedado é opt-in e nunca depende de habilitar DEBUG na Internet.
+    hosted = (
+        not settings.DEBUG and settings.NETNEURO_HOMOLOGATION
+        and settings.BOOKINGS_ENABLED and not settings.CLINICAL_DRAFTS_ENABLED
+        and settings.SESSION_COOKIE_SECURE and settings.CSRF_COOKIE_SECURE
+        and settings.SECURE_SSL_REDIRECT
+        and settings.SECURE_PROXY_SSL_HEADER == ("HTTP_X_FORWARDED_PROTO", "https")
+    )
     key = settings.ASAAS_SANDBOX_API_KEY
-    if (not settings.DEBUG or not settings.ASAAS_SANDBOX_ENABLED
-            or not isinstance(key, str) or not SANDBOX_KEY.fullmatch(key)):
+    return bool((settings.DEBUG or hosted) and settings.ASAAS_SANDBOX_ENABLED
+                and isinstance(key, str) and SANDBOX_KEY.fullmatch(key))
+
+
+def require_sandbox():
+    if not sandbox_enabled():
         raise unavailable("config", "disabled_or_invalid")
-    return key
+    return settings.ASAAS_SANDBOX_API_KEY
 
 
 def reject_constant(value):

@@ -16,13 +16,14 @@ executará migrações. Este modo amplia a restrição histórica de reservas so
 
 Asaas foi escolhido para o futuro recebimento e repasse mensal via Pix. O
 [incremento atual](docs/asaas.md) permite cobrança Pix de teste e verificação pelo
-backend no sandbox local, desativado por padrão e com cliente fictício configurado.
+backend no sandbox local ou em homologação hospedada explícita, desativado por
+padrão e com cliente fictício configurado. No Render, manter `DJANGO_DEBUG=false`.
 Preserva PayPal; não envia repasses. Cadastro de chaves, financeiro, notas, webhook
 Asaas e uso com dinheiro real continuam pendentes.
 
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
 
-O [núcleo de reservas e consultas adultas](docs/consultations.md) permite escolher horário, reservar, cancelar e remarcar em desenvolvimento e homologação. A confirmação exige pagamento de teste pelo PayPal Sandbox ou, apenas localmente quando configurado, Pix Asaas Sandbox. Não há dinheiro real, reembolso efetivo ou videochamada integrada.
+O [núcleo de reservas e consultas adultas](docs/consultations.md) permite escolher horário, reservar, cancelar e remarcar em desenvolvimento e homologação. A confirmação exige pagamento de teste pelo PayPal Sandbox ou Pix Asaas Sandbox quando configurado. Não há dinheiro real, reembolso efetivo ou videochamada integrada.
 
 Atendimento de teste por WhatsApp: em consultas pagas e confirmadas, o acesso abre 10 minutos antes e termina no fim previsto. O paciente pode iniciar a conversa ou autorizar a profissional a acessar seu telefone naquela consulta. A chamada é manual e não comprova presença. [Contrato e limites](docs/consultations.md#contato-externo-pelo-whatsapp).
 

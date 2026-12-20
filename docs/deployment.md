@@ -114,6 +114,12 @@ Antes de publicar o frontend, concluir e verificar a atualização do backend: `
 
 ## 4. Ativar homologação PayPal nos serviços existentes
 
+Para o Pix Asaas Sandbox no mesmo backend/banco, consultar
+[`docs/asaas.md`](asaas.md#render--habilitar-nos-serviços-existentes).
+O código suporta homologação explícita com `DJANGO_DEBUG=false`; ativação,
+publicação e aceite externo continuam sendo etapas separadas. Não substitui
+PayPal, não envia repasses e não habilita dinheiro real.
+
 Preparado no código, **ainda não ativado remotamente**. Não criar outro Blueprint,
 banco ou serviço. Preservar `bd-netneuro`, as contas existentes e a conexão atual.
 

@@ -7,11 +7,77 @@ repasse mensal às profissionais por Pix, condicionado à nota fiscal aprovada.
 Isso não autoriza contratação, criação de conta, movimentação real, deploy ou
 substituição imediata do PayPal Sandbox existente.
 
-**Estado: cobrança Pix e confirmação server-side implementadas no sandbox local.**
+**Estado: Pix e confirmação server-side implementados para sandbox local e
+homologação hospedada explícita, com DEBUG desligado na hospedagem.**
 Não há cadastro de chaves Pix, extrato profissional, aprovação fiscal, webhook
 Asaas, agendador de repasses ou transferência integrada ao produto.
 
-## Segundo incremento — cobrança Pix de teste
+## Render — habilitar nos serviços existentes
+
+O usuário autorizou adaptar o Pix ao ambiente hospedado. A alteração de código
+não comprova deploy, migração no Render nem comunicação externa com o Asaas.
+Não criar outro banco/Blueprint nem substituir o banco existente. A conferência
+anterior de duplicidades foi no banco **local**, não no Render; nenhuma conta foi excluída.
+
+1. Revisar o backup e as migrações pendentes antes de publicar: o build existente
+   executa `migrate --noinput`. Esta alteração não gera nova migração; a tabela
+   `patients/0010_asaas_sandbox_payment` do incremento anterior precisa estar aplicada.
+2. Publicar a versão revisada de backend e frontend somente com autorização do
+   operador e conferir o commit efetivamente implantado. O agente não fez push/deploy.
+3. No ambiente privado da **API existente** do Render, configurar:
+
+   | Variável | Configuração |
+   | --- | --- |
+   | `DJANGO_DEBUG` | `false` (não habilitar DEBUG) |
+   | `NETNEURO_HOMOLOGATION` | `true` |
+   | `DJANGO_TRUST_PROXY_SSL_HEADER` | `true`, preservando proxy HTTPS revisado |
+   | `DJANGO_CSRF_TRUSTED_ORIGINS` | preservar origem HTTPS exata do frontend |
+   | `ASAAS_SANDBOX_ENABLED` | `true`, após preencher chave e cliente |
+   | `ASAAS_SANDBOX_API_KEY` | chave Sandbox privada, prefixo `$aact_hmlg_` |
+   | `ASAAS_SANDBOX_CUSTOMER_ID` | ID `cus_...` de cliente exclusivamente fictício |
+
+   Não enviar valores no chat/Git/frontend. No painel inserir a chave literalmente,
+   incluindo `$`, sem acrescentar aspas como parte do valor. Não copiar o `.env`
+   local inteiro: manter a conexão atual do banco Render e os segredos existentes.
+   As exigências atuais de credenciais/origem/webhook **PayPal permanecem**;
+   adicionar Asaas não desativa nem substitui o PayPal existente.
+4. Salvar variáveis/publicar apenas quando desejar implantar. Asaas habilitado com
+   chave/cliente inválido impede inicialização em homologação, sem imprimir valores.
+   Cookies seguros, HTTPS, CSRF e bloqueio do módulo clínico permanecem exigidos.
+5. No frontend hospedado, usar paciente adulto fictício com cadastro completo e
+   profissional fictícia aprovada com agenda. Reservar horário e escolher
+   **Pix · Asaas Sandbox → Preparar Pix de teste**. No painel Asaas Sandbox,
+   localizar o ID mostrado e simular o pagamento. Voltar e clicar **Verificar Pix**
+   antes do fim da reserva. Não usar banco/aplicativo financeiro real.
+
+Desativar novas chamadas Asaas com `ASAAS_SANDBOX_ENABLED=false` e publicação
+revisada; isso bloqueia também verificação de cobranças iniciadas. Preservar
+intenções/recibos para conciliação e não trocar para PayPal na mesma reserva.
+
+Ainda sem webhook Asaas ou transferência: confirmar segue sendo uma ação manual
+do paciente, sempre consultada e validada pelo backend. Aceite externo pendente.
+
+### Verificação da adaptação hospedada
+
+Seis testes novos, RED observado antes da adaptação do gate/configuração e GREEN
+depois. PostgreSQL **local descartável**: 300 aprovados, inclusive concorrência;
+SQLite: 283 aprovados e 17 pulados. Nenhuma conexão ao banco Render. Testes com
+DEBUG falso cobrem POST autenticado com CSRF válido, bloqueio de outra origem/
+titular, criação/confirmação idempotentes, chave Live e desativação sem rede.
+Ruff, migrações sem mudanças, lint, typecheck, build e testes frontend Pix (2) e
+deploy (5) aprovados. Avisos Node de detecção ESM já existentes, sem falhas.
+Playwright local com API fictícia em desktop 1440×900 e celular 390×844:
+mensagem do ambiente, código, confirmação e remoção do código, sem overflow ou
+erros de console. Isso não valida infraestrutura hospedada nem cobrança externa.
+
+Autoavaliação desta adaptação (1–5): precisão 4 (gate/testes, falta aceite remoto);
+completude 4 (suporte hospedado pronto, implantação e credenciais pendentes);
+clareza 4 (passos explícitos, histórico longo); ação 4 (configuração reproduzível,
+depende do operador); concisão 4 (reutiliza opt-in existente, docs extensas).
+Média 4,0. Próximas melhorias: validar cobrança fictícia no serviço publicado e
+implementar webhook/conciliação em incremento separado. Aceite final é do usuário.
+
+## Histórico — segundo incremento local: cobrança Pix de teste
 
 O usuário relatou consulta externa de saldo bem-sucedida (`Conexão Asaas Sandbox OK`).
 É evidência relatada pelo operador, não chamada observada pelo agente. O novo checkout
@@ -59,7 +125,8 @@ vencimento; não envia identidade, contato ou informação clínica do paciente.
   operador tiver simulado pagamento antes. Nenhuma confirmação retroativa por suposição.
 - Verificações repetidas/concorrentes não duplicam recibo nem evento financeiro.
   Não há webhook Asaas, polling automático, reembolso ou repasse nesta etapa.
-- DEBUG continua obrigatório: **não habilitar DEBUG na hospedagem** para liberar Pix.
+- Neste incremento histórico DEBUG era obrigatório; o modo hospedado acima supera
+  esse limite, sem habilitar DEBUG na hospedagem.
 - Avisos de configuração local relatados pelo operador continuam sem diagnóstico;
   não foi lido `.env` nem solicitada sua impressão.
 

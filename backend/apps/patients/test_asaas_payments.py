@@ -271,3 +271,79 @@ class AsaasConcurrencyTests(TransactionTestCase):
         self.assertEqual(self.parallel_actions(row, "asaas-verify-payment"), [200, 200])
         self.assertEqual(PaymentReceipt.objects.count(), 1)
         self.assertEqual(row.events.filter(kind="payment_confirmed").count(), 1)
+
+
+@override_settings(
+    DEBUG=False, NETNEURO_HOMOLOGATION=True, BOOKINGS_ENABLED=True,
+    CLINICAL_DRAFTS_ENABLED=False, SESSION_COOKIE_SECURE=True, CSRF_COOKIE_SECURE=True,
+    SECURE_SSL_REDIRECT=True, SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+    CSRF_TRUSTED_ORIGINS=["https://synthetic-web.example.invalid"],
+    ASAAS_SANDBOX_ENABLED=True, ASAAS_SANDBOX_API_KEY="$aact_hmlg_synthetic-key",
+    ASAAS_SANDBOX_CUSTOMER_ID="cus_synthetic",
+)
+@patch("apps.patients.asaas_payments.AsaasSandboxClient")
+class AsaasHostedPaymentTests(APITestCase):
+    reserve = test_bookings.BookingTests.reserve
+    payment = AsaasPaymentTests.payment
+    start_checkout = AsaasPaymentTests.start_checkout
+
+    def setUp(self):
+        test_bookings.BookingTests.setUp(self)
+        self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
+
+    def test_hosted_checkout_and_verification_are_idempotent_without_debug(self, mock):
+        self.assertTrue(self.client.get(self.url).data['asaas_pix_available'])
+        row, client, response = self.start_checkout(mock)
+        self.assertEqual(response.data['environment'], 'sandbox')
+        client.get_payment.return_value = self.payment(row, status='RECEIVED')
+        for _ in range(2):
+            result = self.client.post(f'{self.url}{row.pk}/asaas-verify-payment/', {})
+            self.assertEqual(result.status_code, 200, result.data)
+            self.assertEqual(result.data['status'], 'confirmed')
+        self.assertEqual(PaymentReceipt.objects.count(), 1)
+        self.assertEqual(client.create_pix_payment.call_count, 1)
+
+    def test_hosted_csrf_and_owner_checks_precede_provider_calls(self, mock):
+        row = Consultation.objects.get(pk=self.reserve().data['id'])
+        headers = {'HTTP_X_FORWARDED_PROTO': 'https',
+                   'HTTP_ORIGIN': 'https://synthetic-web.example.invalid'}
+        session = APIClient(enforce_csrf_checks=True)
+        session.force_login(self.user)
+        token = session.get('/api/v1/auth/csrf/', **headers).data['csrfToken']
+        for action in ('asaas-checkout', 'asaas-verify-payment'):
+            url = f'{self.url}{row.pk}/{action}/'
+            self.assertEqual(session.post(url, {}, **headers).status_code, 403)
+            self.assertEqual(session.post(url, {}, HTTP_X_CSRFTOKEN=token,
+                                          HTTP_X_FORWARDED_PROTO='https',
+                                          HTTP_ORIGIN='https://outsider.example.invalid')
+                             .status_code, 403)
+        other = get_user_model().objects.create_user(username='hosted-asaas-outsider')
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.post(f'{self.url}{row.pk}/asaas-checkout/', {}).status_code,
+                         404)
+        mock.assert_not_called()
+
+    def test_valid_hosted_session_and_csrf_can_prepare_pix(self, mock):
+        row = Consultation.objects.get(pk=self.reserve().data['id'])
+        client = mock.return_value
+        client.create_pix_payment.return_value = self.payment(row)
+        client.get_payment.return_value = self.payment(row)
+        client.get_pix_qr_code.return_value = {'payload': 'SYNTHETIC-PIX-NOT-PAYABLE'}
+        session = APIClient(enforce_csrf_checks=True)
+        session.force_login(self.user)
+        headers = {'HTTP_X_FORWARDED_PROTO': 'https',
+                   'HTTP_ORIGIN': 'https://synthetic-web.example.invalid'}
+        token = session.get('/api/v1/auth/csrf/', **headers).data['csrfToken']
+        result = session.post(f'{self.url}{row.pk}/asaas-checkout/', {},
+                              HTTP_X_CSRFTOKEN=token, **headers)
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data['environment'], 'sandbox')
+
+    def test_disabling_hosted_sandbox_hides_pix_and_blocks_network(self, mock):
+        row = Consultation.objects.get(pk=self.reserve().data['id'])
+        with override_settings(ASAAS_SANDBOX_ENABLED=False):
+            self.assertFalse(self.client.get(self.url).data['asaas_pix_available'])
+            for action in ('asaas-checkout', 'asaas-verify-payment'):
+                self.assertEqual(self.client.post(f'{self.url}{row.pk}/{action}/', {}).status_code,
+                                 503)
+        mock.assert_not_called()

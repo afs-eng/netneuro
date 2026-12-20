@@ -1,4 +1,4 @@
-"""Cobrança Pix local de sandbox, sem captura, transferência ou confirmação pelo navegador."""
+"""Pix sandbox local/homologação, sem transferência ou confirmação pelo navegador."""
 
 from decimal import Decimal, InvalidOperation
 
@@ -9,14 +9,13 @@ from django.utils import timezone
 from apps.professionals.availability import BRASILIA
 
 from . import bookings
-from .asaas import IDENTIFIER, SANDBOX_KEY, AsaasSandboxClient, require_sandbox, unavailable
+from .asaas import IDENTIFIER, AsaasSandboxClient, require_sandbox, sandbox_enabled, unavailable
 from .care_views import Conflict
 from .models import AsaasSandboxPayment, PayPalSandboxOrder
 
 
 def available():
-    return bool(settings.DEBUG and settings.ASAAS_SANDBOX_ENABLED
-                and SANDBOX_KEY.fullmatch(settings.ASAAS_SANDBOX_API_KEY)
+    return bool(sandbox_enabled()
                 and settings.ASAAS_SANDBOX_CUSTOMER_ID.startswith("cus_")
                 and IDENTIFIER.fullmatch(settings.ASAAS_SANDBOX_CUSTOMER_ID))
 

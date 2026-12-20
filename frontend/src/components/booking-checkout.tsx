@@ -115,7 +115,7 @@ export function BookingCheckout({ selection, asaasAvailable = false }: {
           <option value="asaas">Pix · Asaas Sandbox</option><option value="paypal">PayPal Sandbox</option>
         </select>
       </label>}
-      {asaasAvailable && <p className="text-sm">Pix local de teste: simule somente no painel Sandbox do Asaas, nunca no aplicativo do banco. O prazo da reserva continua o mesmo.</p>}
+      {asaasAvailable && <p className="text-sm">Pix de teste: simule somente no painel Sandbox do Asaas, nunca no aplicativo do banco. O prazo da reserva continua o mesmo.</p>}
       <p className="text-sm">PayPal Sandbox · Sem dinheiro real. Use uma conta Personal de teste. O horário fica protegido por até 15 minutos, no máximo até o início da consulta. Só o pagamento confirmado garante o agendamento.</p>
       <details className="text-sm"><summary className="cursor-pointer py-2 font-medium">Cancelamento e remarcação</summary>
         Com pelo menos 24 horas de antecedência, você pode cancelar ou remarcar sem custo. Pedidos tardios e faltas passam por análise. Se a profissional cancelar ou faltar, você poderá remarcar ou solicitar reembolso integral. O reembolso depende de confirmação financeira e não é automático.

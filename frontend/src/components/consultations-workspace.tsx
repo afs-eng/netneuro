@@ -91,7 +91,7 @@ export function ConsultationsWorkspace({ audience, selection }: {
     <h2 id="consultations-title" className="text-xl font-semibold">{audience === 'patient' ? 'Consultas e pagamentos' : 'Consultas dos meus pacientes'}</h2>
     {audience === 'patient' && <PaymentReturn onVerified={afterReturn} />}
     <p className="rounded-xl bg-secondary p-4 text-sm">PayPal Sandbox · Somente dados fictícios, sem dinheiro real. Atendimento por WhatsApp da profissional.</p>
-    {records?.asaas_pix_available && <p className="text-sm">Pix Asaas Sandbox também disponível neste ambiente local. Simule somente no painel de testes, sem aplicativo de banco.</p>}
+    {records?.asaas_pix_available && <p className="text-sm">Pix Asaas Sandbox também disponível neste ambiente de teste. Simule somente no painel de testes, sem aplicativo de banco.</p>}
     <div ref={feedback} tabIndex={-1}>{error && <p role="alert" className="!text-destructive">{error}</p>}{message && <p role="status">{message}</p>}</div>
     {loadError && <p role="alert" className="!text-destructive">{loadError}</p>}
     <Button variant="outline" disabled={busy || loading} onClick={() => refresh()}>Recarregar consultas</Button>

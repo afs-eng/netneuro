@@ -171,6 +171,28 @@ class AsaasSandboxClientTests(SimpleTestCase):
                     client.get_balance()
         connection.assert_not_called()
 
+    def test_hosted_sandbox_uses_fixed_host_without_debug_and_rechecks_guards(self, connection):
+        hosted = dict(DEBUG=False, NETNEURO_HOMOLOGATION=True, BOOKINGS_ENABLED=True,
+                      CLINICAL_DRAFTS_ENABLED=False, SESSION_COOKIE_SECURE=True,
+                      CSRF_COOKIE_SECURE=True, SECURE_SSL_REDIRECT=True,
+                      SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"))
+        with override_settings(**hosted):
+            self.response(connection, {"balance": 0})
+            client = AsaasSandboxClient()
+            self.assertEqual(client.get_balance(), {"balance": 0})
+            connection.assert_called_once_with("api-sandbox.asaas.com", timeout=12)
+            connection.reset_mock()
+            for config in ({"NETNEURO_HOMOLOGATION": False}, {"BOOKINGS_ENABLED": False},
+                           {"SESSION_COOKIE_SECURE": False}, {"CSRF_COOKIE_SECURE": False},
+                           {"SECURE_SSL_REDIRECT": False}, {"SECURE_PROXY_SSL_HEADER": None},
+                           {"CLINICAL_DRAFTS_ENABLED": True},
+                           {"ASAAS_SANDBOX_API_KEY": "$aact_prod_synthetic"}):
+                with (self.subTest(config=list(config)), override_settings(**config),
+                      self.assertLogs("apps.patients.asaas", level="WARNING"),
+                      self.assertRaises(AsaasUnavailable)):
+                    client.get_balance()
+            connection.assert_not_called()
+
     def test_create_pix_uses_exact_cents_and_only_allowed_post(self, connection):
         self.response(connection, {"id": "pay_synthetic1"}, status=201)
         AsaasSandboxClient().create_pix_payment(

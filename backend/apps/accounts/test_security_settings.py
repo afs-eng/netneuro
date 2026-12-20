@@ -103,6 +103,29 @@ class CsrfSettingsTests(SimpleTestCase):
         self.assertTrue(configured["CSRF_COOKIE_SECURE"])
         self.assertTrue(configured["SECURE_SSL_REDIRECT"])
 
+    def test_hosted_asaas_opt_in_preserves_security_and_paypal(self):
+        environment = {**self.sandbox_environment(), "ASAAS_SANDBOX_ENABLED": "true",
+                       "ASAAS_SANDBOX_API_KEY": "$aact_hmlg_synthetic-key",
+                       "ASAAS_SANDBOX_CUSTOMER_ID": "cus_synthetic"}
+        config = self.load_settings(False, extra=environment)
+        self.assertFalse(config['DEBUG'])
+        self.assertFalse(config['CLINICAL_DRAFTS_ENABLED'])
+        self.assertTrue(config['BOOKINGS_ENABLED'])
+        self.assertTrue(config['SESSION_COOKIE_SECURE'])
+        self.assertTrue(config['CSRF_COOKIE_SECURE'])
+        self.assertEqual(config['PAYPAL_SANDBOX_CLIENT_ID'], 'synthetic-id')
+        for field, value in (("ASAAS_SANDBOX_API_KEY", ""),
+                             ("ASAAS_SANDBOX_API_KEY", "$aact_prod_sensitive"),
+                             ("ASAAS_SANDBOX_API_KEY", "$aact_hmlg_invalid key"),
+                             ("ASAAS_SANDBOX_CUSTOMER_ID", ""),
+                             ("ASAAS_SANDBOX_CUSTOMER_ID", "cus_invalid/other"),
+                             ("ASAAS_SANDBOX_CUSTOMER_ID", "not_a_customer")):
+            with self.subTest(field=field, length=len(value)):
+                with self.assertRaises(ImproperlyConfigured) as caught:
+                    self.load_settings(False, extra={**environment, field: value})
+                self.assertNotIn('sensitive', str(caught.exception))
+                self.assertNotIn(value or 'never-print-secret', str(caught.exception))
+
     def test_incomplete_or_insecure_hosted_sandbox_fails_without_exposing_values(self):
         for field, value in (
             ("PAYPAL_SANDBOX_CLIENT_SECRET", ""), ("PAYPAL_SANDBOX_WEBHOOK_ID", ""),

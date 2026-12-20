@@ -4,6 +4,33 @@ Atualizado em 20/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Pix Asaas preparado para homologação no Render, sem DEBUG
+
+Usuário pediu que o Pix funcione no backend Render existente. Implementado gate
+compartilhado entre transporte e disponibilidade: desenvolvimento local ou
+`NETNEURO_HOMOLOGATION=true` com DEBUG falso, reservas habilitadas, cookies seguros,
+redirect HTTPS, proxy explícito e módulo clínico bloqueado. Opt-in Asaas e chave
+Sandbox continuam obrigatórios; host HTTPS sandbox fixo. Configuração hospedada
+recusa chave/cliente inválido na inicialização sem revelar valores. PayPal e suas
+exigências de homologação preservados. Nenhuma migração nova, dependência, conta
+alterada, chamada externa Asaas, conexão ao banco Render, commit, push ou deploy.
+
+Testes: 300 no PostgreSQL local descartável aprovados; SQLite 283 aprovados/17
+pulados. Seis testes novos cobrem gate hospedado, segurança e CSRF/titularidade,
+criação/confirmação idempotentes e desativação. Ruff/migrações, lint, typecheck,
+build, dois testes Pix e cinco testes de deploy aprovados. Playwright local com
+API fictícia: desktop 1440 e celular 390, código, confirmação e sem overflow ou
+erro de console. Não prova operação no Render ou aceite externo do Asaas.
+
+Próximo: operador revisar/publicar commit e configurar as três variáveis Asaas
+no ambiente privado da API existente, mantendo DEBUG falso e homologação segura.
+Instruções em `docs/asaas.md`. Confirmar aplicação de `patients/0010` pelo build
+do commit implantado; os logs fornecidos até agora mostram execução, não migrações.
+Dados de duplicidade (25 contas/2 grupos) eram do banco **local**, não do Render.
+Nenhuma exclusão foi feita. Admin informado pelo usuário é o hospedado no Render.
+
+### Histórico — segundo incremento local
+
 ### Asaas — cobrança Pix local e confirmação manual pelo backend
 
 Segundo incremento implementado, sem repasses/dinheiro real. Cliente fictício

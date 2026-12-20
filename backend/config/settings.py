@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -39,8 +40,8 @@ PAYPAL_SANDBOX_CLIENT_SECRET = env("PAYPAL_SANDBOX_CLIENT_SECRET", default="").s
 PAYPAL_SANDBOX_MERCHANT_ID = env("PAYPAL_SANDBOX_MERCHANT_ID", default="").strip()
 PAYPAL_SANDBOX_RETURN_ORIGIN = env("PAYPAL_SANDBOX_RETURN_ORIGIN", default="").strip()
 PAYPAL_SANDBOX_WEBHOOK_ID = env("PAYPAL_SANDBOX_WEBHOOK_ID", default="").strip()
-# Base Asaas opt-in, somente leitura local. O cliente bloqueia DEBUG=false e chaves Live.
-# Não substitui o checkout PayPal nem habilita cobranças, transferências ou prontuários.
+# Asaas opt-in: desenvolvimento ou homologação hospedada explícita, sempre Sandbox.
+# Não substitui PayPal nem habilita transferências, dinheiro real ou prontuários.
 ASAAS_SANDBOX_ENABLED = env.bool("ASAAS_SANDBOX_ENABLED", default=False)
 # Leitura literal: a chave começa com $, que não pode ser tratada como referência de env.
 ASAAS_SANDBOX_API_KEY = os.environ.get("ASAAS_SANDBOX_API_KEY", "").strip()
@@ -198,6 +199,11 @@ if NETNEURO_HOMOLOGATION:
     # Fail closed: não relaxar DEBUG, sessão, HTTPS, CSRF ou o bloqueio clínico.
     if DEBUG:
         raise ImproperlyConfigured("Homologação hospedada exige DJANGO_DEBUG=false.")
+    if ASAAS_SANDBOX_ENABLED:
+        if not re.fullmatch(r"\$aact_hmlg_[!-~]+", ASAAS_SANDBOX_API_KEY):
+            raise ImproperlyConfigured("Confira ASAAS_SANDBOX_API_KEY: use somente Sandbox.")
+        if not re.fullmatch(r"cus_[A-Za-z0-9_-]{1,124}", ASAAS_SANDBOX_CUSTOMER_ID):
+            raise ImproperlyConfigured("Confira ASAAS_SANDBOX_CUSTOMER_ID: use cliente fictício.")
     required = {
         "PAYPAL_SANDBOX_CLIENT_ID": PAYPAL_SANDBOX_CLIENT_ID,
         "PAYPAL_SANDBOX_CLIENT_SECRET": PAYPAL_SANDBOX_CLIENT_SECRET,

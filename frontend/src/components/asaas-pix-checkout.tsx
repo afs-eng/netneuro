@@ -35,7 +35,7 @@ export function AsaasPixCheckout({ row, expired, disabled, onStarted, onVerified
     onStarted()
     try {
       const response = await requestSession(`/api/v1/me/consultations/${row.id}/${action}/`, 'POST', {}, controller.signal)
-      if (response.status === 503) throw new Error('Asaas Sandbox indisponível ou configuração incompleta. Verifique o cliente fictício e a configuração local. Nenhum pagamento foi presumido.')
+      if (response.status === 503) throw new Error('Asaas Sandbox indisponível ou configuração incompleta. Verifique o cliente fictício e a configuração do backend. Nenhum pagamento foi presumido.')
       if (!response.ok) throw new Error(await responseError(response))
       if (controller.signal.aborted) return
       const data: unknown = await response.json()
