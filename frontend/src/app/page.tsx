@@ -30,7 +30,7 @@ export default async function HomePage({ searchParams }: {
           {[
             ['Encontre sua psicóloga', 'Conheça perfis, abordagens e especialidades para escolher com tranquilidade.'],
             ['Consulte os horários', 'Veja as opções informadas na agenda e encontre o melhor momento para você.'],
-            ['Prepare o próximo passo', 'Crie sua conta. A reserva e o atendimento online ainda estão em implantação.'],
+            ['Teste o agendamento', 'Nos ambientes de teste habilitados, crie seu cadastro adulto, escolha um horário e teste o pagamento pelo PayPal Sandbox. Use apenas dados fictícios, sem dinheiro real.'],
           ].map(([title, description], index) => <li key={title} className="flex gap-4"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary font-bold text-primary">{index + 1}</span><div><h3 className="text-lg font-bold">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{description}</p></div></li>)}
         </ol></div>
       </section>
@@ -39,9 +39,9 @@ export default async function HomePage({ searchParams }: {
         {[
           ['Preciso criar conta para ver as psicólogas?', 'Não. Você pode explorar os perfis publicados e consultar os horários sem cadastro.'],
           ['Como os perfis são publicados?', 'A psicóloga faz o cadastro inicial. A administração revisa os dados e registra a conferência manual do CRP antes de aprovar a publicação. Não há consulta automática ao conselho.'],
-          ['Já posso agendar e pagar uma consulta?', 'Ainda não. A agenda é informativa nesta etapa. Agendamento, pagamento e videochamada ainda não estão disponíveis.'],
+          ['Já posso agendar e pagar uma consulta?', 'Nos ambientes de teste habilitados, pacientes adultos com cadastro completo podem reservar horários com profissionais aprovadas e testar o pagamento pelo PayPal Sandbox, sem dinheiro real. Use apenas dados fictícios. A operação com dinheiro real ainda não está liberada. A videochamada interna ainda não está integrada.'],
         ].map(([question, answer]) => <details key={question} className="group border-b border-border"><summary className="flex min-h-16 list-none items-center justify-between gap-4 py-5 text-sm font-semibold [&::-webkit-details-marker]:hidden">{question}<ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" /></summary><p className="pb-5 pr-6 text-sm text-muted-foreground">{answer}</p></details>)}
-        <p className="development-note mt-7">Ambiente em desenvolvimento. Use apenas dados fictícios nos testes. Nenhuma reserva ou cobrança é realizada.</p>
+        <p className="development-note mt-7">Ambiente em desenvolvimento. Use apenas dados fictícios nos testes. Navegar pelo catálogo não reserva horário nem inicia pagamento. Reservas de teste exigem confirmação na área do paciente; pagamentos usam PayPal Sandbox, sem dinheiro real.</p>
       </div></section>
     </main>
     <SiteFooter />

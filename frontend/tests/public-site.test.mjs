@@ -202,14 +202,31 @@ test('catálogo apresenta calendários independentes com escolha que não reserv
   assert.match(page, /href="\/conta\/consultas\?profissional=1&amp;horario=/)
 })
 
-test('perfil público apresenta dados e informa agendamento ainda indisponível', async () => {
+test('perfil público apresenta dados e distingue agendamento de teste de atendimento real', async () => {
   const page = await html('/psicologas/1')
   assert.match(page, /Psicóloga Fictícia 01/)
   assert.match(page, /Apresentação exclusivamente fictícia/)
-  assert.match(page, /agendamento|Agendamento/)
-  assert.match(page, /ainda não estão disponíveis/)
+  assert.match(page, /reservar um horário pela agenda/)
+  assert.match(page, /PayPal Sandbox/)
+  assert.match(page, /sem dinheiro real/)
+  assert.match(page, /videochamada interna ainda não está integrada/)
   const missing = await html('/psicologas/99999')
   assert.match(missing, /Perfil não disponível/)
+})
+
+test('catálogo, perfil e FAQ explicam sandbox sem negar reservas implementadas', async () => {
+  for (const path of ['/', '/psicologas', '/psicologas/1']) {
+    const page = await html(path)
+    assert.match(page, /PayPal Sandbox/)
+    assert.match(page, /ambientes de teste habilitados/)
+    assert.match(page, /dados fictícios/)
+    assert.match(page, /sem dinheiro real/)
+    assert.doesNotMatch(page, /contratação ainda indisponível|pagamento e videochamada ainda não estão disponíveis/)
+    assert.doesNotMatch(page, /Nenhuma reserva ou cobrança é realizada|A reserva e o atendimento online ainda estão em implantação/)
+  }
+  const home = await html('/')
+  assert.match(home, /Navegar pelo catálogo não reserva horário nem inicia pagamento/)
+  assert.match(home, /A operação com dinheiro real ainda não está liberada/)
 })
 
 test('paciente, profissional e protótipo têm entradas distintas', async () => {

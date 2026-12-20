@@ -4,6 +4,30 @@ Atualizado em 15/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Aceite integrado — validação local concluída
+
+Usuário autorizou validar o fluxo completo. Adicionados três testes em
+`patients/test_integrated_journey.py`, conectando cadastros, confirmação, sessão/CSRF,
+revisão profissional, agenda, reserva, checkout/captura idempotente, avisos, remarcação,
+janela/consentimento de contato, desfecho, cancelamento, gestão e recuperação de senha.
+Transportes externos simulados; testes não comprovam Brevo ou PayPal reais.
+QA desktop/celular usou Django real com PostgreSQL exclusivo descartável e sessões
+separadas; cadastro, confirmação, reserva, pagamento verificado, duas áreas, cancelamento,
+gestão/monitor e recuperação com novo login aprovados. Criação do pedido sintético após
+falha foi pela API local, sem navegar a provedores. Código fixado só no harness temporário.
+Corrigida lista desatualizada após checkout falho: chave do workspace inclui conta/seleção,
+relendo reservas ao voltar à lista. Reprodução antes e depois registrada em
+`docs/consultations.md`, seção “Aceite integrado local”; regressão UI ainda sem E2E autônomo.
+261 testes PostgreSQL, SQLite 261 encontrados/15 pulados, 36 testes frontend, Ruff,
+migrações, lint/typecheck/build e diff check aprovados. Sem commit, push ou deploy;
+nenhum banco/conta persistente alterado. Banco de QA descartado e servidores encerrados.
+Textos antigos do catálogo/perfil/FAQ corrigidos no incremento seguinte: diferenciam
+reserva de teste, PayPal Sandbox sem dinheiro real e vídeo interno pendente. Suíte
+frontend agora com 37 testes aprovados, lint/typecheck/build aprovados e navegador
+local com API fictícia em desktop 1440 px/celular 390 px, sem overflow nas três páginas.
+Não houve envio externo, pagamento ou deploy. Próximo passo: testar integrações externas atuais com o operador;
+calendário e ações financeiras continuam dependendo de contrato, não presumir liberação.
+
 ### Endurecimento inicial de segurança — implementação local
 
 Adicionado limite básico de login por identificador (10/minuto, chave HMAC no cache),

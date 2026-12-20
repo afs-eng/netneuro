@@ -41,14 +41,14 @@ export default async function ProfessionalPage({ params, searchParams }: {
             </dl></section>
             <aside className="mt-5 rounded-2xl bg-secondary p-6">
               <h2 className="text-xl font-semibold">Sobre a consulta</h2>
-              <p className="my-4 text-sm">Valor previsto: <strong className="tabular-nums">R$ 100</strong>. Agendamento em teste local; pagamento e videochamada ainda não estão disponíveis.</p>
+              <p className="my-4 text-sm">Valor por consulta no teste: <strong className="tabular-nums">R$ 100</strong>. Nos ambientes de teste habilitados, pacientes adultos com cadastro completo podem reservar um horário pela agenda e testar o pagamento pelo PayPal Sandbox, sem dinheiro real. Use apenas dados fictícios. A videochamada interna ainda não está integrada.</p>
               <Button asChild className="h-auto min-h-11 whitespace-normal"><Link href={`/conta/acompanhamentos?profissional=${professional.id}`}>Solicitar acompanhamento</Link></Button>
               <p className="mt-4 text-sm !text-foreground">Este acesso não reserva horário nem inicia cobrança.</p>
             </aside>
           </div>
           <div className="min-w-0 lg:sticky lg:top-24"><PublicAvailability professionalId={professional.id} professionalName={professional.display_name} start={typeof query.start === 'string' ? query.start : undefined} /></div>
         </div>
-        <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-border bg-white px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"><div><p className="font-bold">R$ 100 <span className="text-xs font-normal text-muted-foreground">/ consulta</span></p><p className="text-xs text-muted-foreground">Agenda informativa</p></div><Button asChild><a href="#agenda">Ver agenda</a></Button></div>
+        <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-border bg-white px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"><div><p className="font-bold">R$ 100 <span className="text-xs font-normal text-muted-foreground">/ consulta</span></p><p className="text-xs text-muted-foreground">Teste sem dinheiro real</p></div><Button asChild><a href="#agenda">Ver agenda</a></Button></div>
       </>}
     </div></main>
     <SiteFooter />

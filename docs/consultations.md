@@ -205,6 +205,70 @@ e foi preservado. O modelo comercial continua o aprovado, não o SaaS da referê
 
 ## Como verificar localmente
 
+### Aceite integrado local — 15/12/2026
+
+Resultado: **fluxos locais aprovados com transportes externos simulados**, não aceite
+de produção nem comprovação de entrega Brevo ou de pagamento externo PayPal.
+
+`apps.patients.test_integrated_journey` conecta cadastro adulto/profissional,
+confirmação de e-mail, login por sessão com CSRF obrigatório, revisão profissional,
+publicação no catálogo, configuração de agenda, reserva, checkout e captura/verificação,
+avisos, remarcação, autorização e janela de contato, realização/ausência, cancelamento,
+fila de gestão e recuperação de senha. Só o operador e suas permissões são provisionados
+diretamente; cadastros, aprovação e operações passam pelas APIs existentes.
+E-mail usa backend em memória; a fronteira HTTP do PayPal retorna respostas sintéticas.
+Repetir verificação não duplica captura/recibo. Pagamento não cria vínculo clínico;
+solicitar reembolso não o executa. O teste também verifica invalidação da sessão após
+trocar a senha, código de uso único e manutenção do histórico ao entrar novamente.
+
+```sh
+# Em backend/, configuração isolada sem .env:
+uv run python manage.py test apps.patients.test_integrated_journey --settings=config.test_settings
+```
+
+QA no navegador conectou frontend à **API Django real com PostgreSQL descartável**,
+sem tocar no banco de desenvolvimento persistente. Profissional sintética preparada
+pelas APIs; paciente cadastrado pela interface. Sessões de paciente, profissional e
+operador em contextos separados. Verificados confirmação de e-mail, seleção no catálogo,
+reserva com PSP indisponível, recuperação da reserva, pagamento verificado, confirmação
+nas duas áreas, cancelamento, histórico/recibo na gestão, monitor dos avisos e recuperação
+de senha seguida de novo login. Cadastro/e-mail/cancelamento e confirmação foram
+interações da interface; criação do pedido sintético após falha foi feita pela API
+local, sem seguir a URL externa de checkout. Não houve visita ao PayPal ou WhatsApp,
+envio Brevo/SMTP, credenciais externas ou dados reais. O código no servidor temporário
+do navegador foi fixado exclusivamente no harness, sem mudar o gerador da aplicação;
+os testes automatizados usam o gerador original.
+
+**Defeito reproduzido e corrigido:** depois de criar reserva e falhar no checkout,
+o link “Ver minhas consultas” conservava o estado anterior (lista vazia ou sem a nova
+reserva). “Recarregar consultas” mostrava o registro persistido. A chave do workspace
+em `account-access.tsx` agora inclui conta e seleção do horário: sair do checkout ou
+trocar a seleção recria o workspace e consulta novamente a API, sem alterar a reserva.
+
+Regressão de interface a repetir: escolher horário livre → aceitar política → simular
+503 no transporte PSP após a reserva → clicar no link “Ver minhas consultas”, sem
+recarregar manualmente → exigir reserva temporária visível e compatível com a API.
+Reexecutada no navegador após rebuild: PASS, com duas consultas na API (uma cancelada
+e uma reserva nova) e nova reserva visível imediatamente. Esta regressão foi exercitada
+pelo MCP de navegador; **não faz parte dos 36 testes Node nem possui execução E2E
+versionada autônoma**. A suíte de integração adicionada contém três testes de API.
+
+Desktop 1440 px e celular 390 px sem overflow horizontal nas telas verificadas;
+console somente com 403 de sessão anônima e 503 de checkout esperados, sem exceção JS.
+Ruff, migrações, lint, typecheck, build e diff check aprovados; suíte completa:
+261 testes PostgreSQL aprovados, SQLite 261 encontrados/15 pulados e 36 testes frontend
+aprovados. Servidores de QA encerrados e banco exclusivo descartado ao final.
+
+Comunicação ajustada após o aceite: `public-directory.tsx`, perfil público
+`app/psicologas/[id]/page.tsx` e FAQ/etapas em `app/page.tsx` agora distinguem reservas
+em ambientes de teste habilitados, PayPal Sandbox sem dinheiro real e vídeo pendente.
+Navegar não reserva; solicitar acompanhamento continua sem iniciar cobrança.
+Regressão SSR adicionada: 37 testes frontend aprovados, lint/typecheck/build aprovados.
+Navegador com API fictícia local verificou as três páginas em 1440 e 390 px sem overflow.
+Permanecem pendentes o checkout/retorno/webhook externo atual, entrega e recuperação
+hospedada via Brevo, chamada WhatsApp e decisões financeiras. Nenhuma publicação ou
+migração persistente foi executada.
+
 ### Contato externo pelo WhatsApp
 
 - A profissional informa/remove `whatsapp_phone` em Meu perfil → Editar perfil.

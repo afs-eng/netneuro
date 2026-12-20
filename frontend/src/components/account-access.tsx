@@ -168,7 +168,8 @@ export function AccountAccess({ audience = 'patient', professionalSection = 'ove
           {matchingAudience && patientSection === 'data' && <PersonalData key={account.id} account={account} onSaved={setAccount} />}
           {matchingAudience && audience === 'patient' && patientSection === 'family' && <FamilyWorkspace key={account.id} account={account} />}
           {matchingAudience && audience === 'patient' && patientSection === 'consultations' && (account.role === 'patient'
-            ? <ConsultationsWorkspace key={account.id} audience="patient" selection={bookingSelection} />
+            // A saída do checkout precisa reler a reserva, inclusive após falha do provedor.
+            ? <ConsultationsWorkspace key={`${account.id}-${bookingSelection?.professionalId ?? ''}-${bookingSelection?.startsAt ?? ''}`} audience="patient" selection={bookingSelection} />
             : <p className="my-5">Agendamento de menores ainda depende de verificação de representação, autorização e avaliação profissional. Não há cobrança disponível para menores.</p>)}
           {matchingAudience && audience === 'patient' && patientSection === 'care' && (account.role === 'patient'
             ? <CareWorkspace key={account.id} audience="patient" professional={careProfessional} />

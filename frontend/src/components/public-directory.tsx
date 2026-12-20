@@ -38,7 +38,7 @@ export async function PublicDirectory({ params, path = '/psicologas' }: {
                   </div>
                   <p className="mb-4 mt-6 flex items-center gap-2 border-b border-border pb-3 text-sm font-bold text-primary"><Video aria-hidden="true" className="size-4" />Atendimento online</p>
                   <div className="flex flex-wrap items-center justify-between gap-3"><p className="flex items-center gap-2 text-sm"><Clock3 aria-hidden="true" className="size-4" />Consulta de psicologia</p><p className="text-xl font-bold tabular-nums">R$ 100</p></div>
-                  <p className="mt-2 text-xs text-muted-foreground">Valor previsto por consulta · contratação ainda indisponível</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Valor por consulta no teste · PayPal Sandbox, sem dinheiro real</p>
                   <p className="mb-6 mt-5 line-clamp-4 break-words text-sm leading-relaxed text-muted-foreground">{professional.bio || 'Conheça a especialidade e a abordagem desta profissional.'}</p>
                   <Button asChild variant="link" className="mt-auto self-start px-0"><Link href={`/psicologas/${professional.id}`}>Ver perfil e horários <ArrowRight aria-hidden="true" /><span className="sr-only">: {professional.display_name}</span></Link></Button>
                 </div>
@@ -51,7 +51,7 @@ export async function PublicDirectory({ params, path = '/psicologas' }: {
               {catalog.next && <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" href={link(specialty, page + 1)}>Próxima página</Link>}
             </nav>
           </>}
-      <p className="mt-7 text-xs text-muted-foreground">Os horários são informativos e podem mudar. Agendamento, pagamento e videochamada ainda não estão disponíveis.</p>
+      <p className="mt-7 text-xs text-muted-foreground">Nos ambientes de teste habilitados, pacientes adultos com cadastro completo podem reservar horários e testar o pagamento pelo PayPal Sandbox, sem dinheiro real. Use apenas dados fictícios. A disponibilidade é conferida ao reservar; consultar a agenda não garante o horário. A videochamada interna ainda não está integrada.</p>
     </div>
   </section>
 }
