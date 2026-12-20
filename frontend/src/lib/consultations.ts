@@ -4,12 +4,16 @@ export type Consultation = {
   starts_at: string; ends_at: string; expires_at: string; revision: number
   amount_cents: number; professional_cents: number; currency: string; needs_review: boolean
   paypal_checkout_started?: boolean
+  asaas_checkout_started?: boolean
+  checkout_provider?: 'paypal-sandbox' | 'asaas-sandbox' | null
   patient_contact_allowed: boolean; contact_opens_at: string
   status: 'reserved' | 'expired' | 'confirmed' | 'cancelled' | 'completed' | 'patient_absent' | 'professional_absent'
   payment_status: 'not_configured' | 'paid' | 'review' | 'refund_requested'
   events: { kind: string; starts_at: string; ends_at: string; revision: number; created_at: string }[]
 }
-export type ConsultationPage = { count: number; next: string | null; results: Consultation[] }
+export type ConsultationPage = {
+  count: number; next: string | null; results: Consultation[]; asaas_pix_available?: boolean
+}
 export const consultationStatuses: Record<Consultation['status'], string> = {
   reserved: 'Reserva temporária — não confirmada', expired: 'Reserva expirada',
   confirmed: 'Consulta confirmada', cancelled: 'Cancelada', completed: 'Atendimento realizado',

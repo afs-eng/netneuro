@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookingCheckout, openCheckout, PaymentReturn } from '@/components/booking-checkout'
+import { AsaasPixCheckout } from '@/components/asaas-pix-checkout'
 import { Button } from '@/components/ui/button'
 import { requestSession, responseError } from '@/lib/session-api'
 import { addDays, brasiliaDate } from '@/lib/public-calendar'
@@ -84,12 +85,13 @@ export function ConsultationsWorkspace({ audience, selection }: {
   }
 
   if (audience === 'patient' && selection && !selectedIsHeld && !loadError && records) {
-    return <BookingCheckout key={`${selection.professionalId}-${selection.startsAt}`} selection={selection} />
+    return <BookingCheckout key={`${selection.professionalId}-${selection.startsAt}`} selection={selection} asaasAvailable={records.asaas_pix_available} />
   }
   return <section className="my-6 min-w-0 space-y-5" aria-labelledby="consultations-title" aria-busy={loading || busy}>
     <h2 id="consultations-title" className="text-xl font-semibold">{audience === 'patient' ? 'Consultas e pagamentos' : 'Consultas dos meus pacientes'}</h2>
     {audience === 'patient' && <PaymentReturn onVerified={afterReturn} />}
     <p className="rounded-xl bg-secondary p-4 text-sm">PayPal Sandbox · Somente dados fictícios, sem dinheiro real. Atendimento por WhatsApp da profissional.</p>
+    {records?.asaas_pix_available && <p className="text-sm">Pix Asaas Sandbox também disponível neste ambiente local. Simule somente no painel de testes, sem aplicativo de banco.</p>}
     <div ref={feedback} tabIndex={-1}>{error && <p role="alert" className="!text-destructive">{error}</p>}{message && <p role="status">{message}</p>}</div>
     {loadError && <p role="alert" className="!text-destructive">{loadError}</p>}
     <Button variant="outline" disabled={busy || loading} onClick={() => refresh()}>Recarregar consultas</Button>
@@ -109,7 +111,9 @@ export function ConsultationsWorkspace({ audience, selection }: {
             {((row.status === 'reserved' && !expired) || row.status === 'confirmed') && <Button variant="outline" disabled={busy} onClick={() => { setEditing(null); setConfirm({ row }) }}>{row.status === 'reserved' ? 'Cancelar reserva' : 'Solicitar cancelamento'}</Button>}
             {audience === 'patient' && row.status === 'confirmed' && <Button variant="outline" disabled={busy || row.needs_review} onClick={() => { setConfirm(null); setEditing(row.id) }}>Remarcar consulta</Button>}
           </div>
-          {audience === 'patient' && (row.status === 'reserved' || row.status === 'expired') && (!expired || row.paypal_checkout_started) && <PayPalCheckout key={`paypal-${row.id}-${row.revision}`} row={row} expired={expired} disabled={busy} onVerified={() => refresh()} />}
+          {audience === 'patient' && (row.status === 'reserved' || row.status === 'expired' || (row.status === 'cancelled' && row.asaas_checkout_started)) &&
+            <PaymentOptions key={`payment-${row.id}-${row.revision}`} row={row} expired={expired || row.status === 'cancelled'}
+              asaasAvailable={!!records.asaas_pix_available} disabled={busy} onVerified={() => refresh()} />}
           {row.status === 'confirmed' && row.payment_status === 'paid' && now < Date.parse(row.ends_at) &&
             <ConsultationContact key={`contact-${row.id}-${row.revision}`} row={row} audience={audience}
               now={now} disabled={busy} onConsent={decision => void mutate(
@@ -138,8 +142,21 @@ export function ConsultationsWorkspace({ audience, selection }: {
   </section>
 }
 
-function PayPalCheckout({ row, expired, disabled, onVerified }: {
-  row: Consultation; expired: boolean; disabled: boolean; onVerified: () => void
+function PaymentOptions({ row, expired, asaasAvailable, disabled, onVerified }: {
+  row: Consultation; expired: boolean; asaasAvailable: boolean; disabled: boolean; onVerified: () => void
+}) {
+  const [chosen, setChosen] = useState(row.checkout_provider)
+  return <div className="space-y-3">
+    {!chosen && !expired && <p className="text-sm">Escolha uma forma de teste. Após iniciar, não mude de provedor nem pague novamente se houver falha.</p>}
+    {chosen !== 'asaas-sandbox' && (!expired || row.paypal_checkout_started) &&
+      <PayPalCheckout row={row} expired={expired} disabled={disabled} onVerified={onVerified} onStarted={() => setChosen('paypal-sandbox')} />}
+    {chosen !== 'paypal-sandbox' && (asaasAvailable || row.asaas_checkout_started) && (!expired || row.asaas_checkout_started) &&
+      <AsaasPixCheckout row={row} expired={expired} disabled={disabled} onVerified={onVerified} onStarted={() => setChosen('asaas-sandbox')} />}
+  </div>
+}
+
+function PayPalCheckout({ row, expired, disabled, onVerified, onStarted }: {
+  row: Consultation; expired: boolean; disabled: boolean; onVerified: () => void; onStarted: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -153,7 +170,7 @@ function PayPalCheckout({ row, expired, disabled, onVerified }: {
     operation.current = controller
     setBusy(true); setError('')
     try {
-      if (action === 'checkout') return await openCheckout(row.id, controller.signal)
+      if (action === 'checkout') { onStarted(); return await openCheckout(row.id, controller.signal) }
       const response = await requestSession(`/api/v1/me/consultations/${row.id}/${action}/`, 'POST', {}, controller.signal)
       if (response.status === 503) throw new Error('PayPal Sandbox não configurado ou temporariamente indisponível. Nenhum pagamento foi presumido; tente verificar antes de repetir.')
       if (!response.ok) throw new Error(await responseError(response))

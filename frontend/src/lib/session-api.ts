@@ -12,7 +12,7 @@ type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
   | `/api/v1/me/professional/care-relationships/${number}/records/${number}/`
   | `/api/v1/me/professional/care-relationships/${number}/records/${number}/${'finalize' | 'addenda'}/`
   | '/api/v1/me/consultations/'
-   | `/api/v1/me/consultations/${number}/${'cancel' | 'reschedule' | 'outcome' | 'checkout' | 'verify-payment' | 'room' | 'contact' | 'contact-consent'}/`
+   | `/api/v1/me/consultations/${number}/${'cancel' | 'reschedule' | 'outcome' | 'checkout' | 'verify-payment' | 'asaas-checkout' | 'asaas-verify-payment' | 'room' | 'contact' | 'contact-consent'}/`
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 

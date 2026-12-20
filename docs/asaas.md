@@ -7,12 +7,85 @@ repasse mensal às profissionais por Pix, condicionado à nota fiscal aprovada.
 Isso não autoriza contratação, criação de conta, movimentação real, deploy ou
 substituição imediata do PayPal Sandbox existente.
 
-**Estado: base de transporte local e somente leitura implementada.** Não há checkout
-Asaas, cadastro de chaves Pix, extrato profissional, aprovação fiscal, webhook,
-agendador de repasses ou transferência Asaas integrada ao produto. Não há rota
-pública, tarefa automática ou comando que invoque este cliente.
+**Estado: cobrança Pix e confirmação server-side implementadas no sandbox local.**
+Não há cadastro de chaves Pix, extrato profissional, aprovação fiscal, webhook
+Asaas, agendador de repasses ou transferência integrada ao produto.
 
-## Primeiro incremento
+## Segundo incremento — cobrança Pix de teste
+
+O usuário relatou consulta externa de saldo bem-sucedida (`Conexão Asaas Sandbox OK`).
+É evidência relatada pelo operador, não chamada observada pelo agente. O novo checkout
+ainda não foi validado com cobrança externa; os testes desta entrega são simulados.
+
+### Preparação e teste pelo operador
+
+1. Aplicar a migração `0010_asaas_sandbox_payment` no banco de desenvolvimento,
+   após conferir o destino: dentro de `backend/`, `uv run python manage.py migrate`.
+   Nesta entrega somente bancos descartáveis de teste receberam a migração.
+2. Criar ou escolher **cliente fictício** no painel Asaas Sandbox, sem dados reais.
+   Configurar privadamente `ASAAS_SANDBOX_CUSTOMER_ID` com seu ID `cus_...`, além
+   da chave sandbox e opt-in já existentes. Não compartilhar os valores.
+3. Reiniciar o backend local. Em uma conta fictícia adulta com cadastro completo,
+   reservar horário disponível com profissional fictícia aprovada e escolher
+   **Pix · Asaas Sandbox**. O PayPal continua sendo uma opção alternativa.
+4. Clicar em **Preparar Pix de teste**. A interface mostra o código copia e cola
+   e o identificador para localizar a cobrança; não renderiza imagem QR nesta etapa.
+   Simular o pagamento **no painel Sandbox**, nunca em aplicativo de banco.
+5. Clicar em **Verificar Pix**: o backend consulta o Asaas e só confirma após
+   validar ID, cliente, referência, tipo Pix, valor, moeda local, vencimento,
+   ausência de exclusão/estorno/split e estado `RECEIVED`.
+
+Rotas autenticadas, apenas paciente titular, corpo vazio e proteção CSRF:
+
+- `POST /api/v1/me/consultations/{id}/asaas-checkout/`
+- `POST /api/v1/me/consultations/{id}/asaas-verify-payment/`
+
+A listagem informa `asaas_pix_available`; não expõe chave ou cliente configurado.
+O envio ao provedor contém somente cliente sintético, referência opaca, valor e
+vencimento; não envia identidade, contato ou informação clínica do paciente.
+
+### Duplicidade, prazo e limites
+
+- Intenção `AsaasSandboxPayment` persistida antes do POST, com lock compartilhado
+  com o checkout PayPal. Uma reserva não inicia ambos os provedores.
+- Apenas o criador da intenção envia POST. Timeout/falha não libera novo envio:
+  a retomada consulta `externalReference`, exigindo exatamente uma correspondência
+  válida. Zero/duas cobranças ou divergência bloqueiam e exigem conciliação.
+  `externalReference` não é tratado como chave de idempotência do provedor.
+- Código Pix do provedor pode sobreviver à reserva. A interface oculta o código
+  vencido, e recuperar não estende os 15 minutos. Não há cancelamento remoto automático.
+- `first_received_at` é a primeira observação local de `RECEIVED`, **não** hora
+  bancária. Observação após expiração/cancelamento vai para revisão, mesmo se o
+  operador tiver simulado pagamento antes. Nenhuma confirmação retroativa por suposição.
+- Verificações repetidas/concorrentes não duplicam recibo nem evento financeiro.
+  Não há webhook Asaas, polling automático, reembolso ou repasse nesta etapa.
+- DEBUG continua obrigatório: **não habilitar DEBUG na hospedagem** para liberar Pix.
+- Avisos de configuração local relatados pelo operador continuam sem diagnóstico;
+  não foi lido `.env` nem solicitada sua impressão.
+
+### Verificação da entrega
+
+- SQLite: 294 testes, 277 aprovados e 17 pulados.
+- PostgreSQL exclusivamente local, banco descartável: 294 aprovados, incluindo
+  criação/verificação concorrentes. Sem consulta ao banco de produção ou `.env`.
+- Ruff, verificação de migrações, lint, typecheck e build aprovados.
+- `npm run test:asaas`: dois testes de contrato aprovados; Node avisa sobre
+  detecção automática de ESM, sem falha (não se mudou o tipo do pacote).
+- Playwright local com API inteiramente fictícia: preparação exibe código e
+  remove PayPal da escolha; confirmação atualiza listagem e remove código.
+  Desktop e celular 390×844 sem overflow horizontal; campo rotulado e feedback
+  recebe foco. Sem erros no console. Não é aceite contra o Asaas externo.
+- Sem dependências novas, chamada externa Asaas pelo agente, dinheiro real,
+  migração no banco habitual, commit, push ou deploy.
+
+Autoavaliação (1–5): precisão 4 (testes locais, falta cobrança externa); completude
+3 (Pix manual pronto, webhook e demais módulos pendentes); clareza 4 (limites e
+histórico separados); ação 4 (passos de teste, dependem do cliente fictício);
+concisão 4 (documentação mantém histórico extenso). Média 3,8. Melhorias prioritárias:
+aceite externo fictício pelo operador; webhook e conciliação antes da operação real.
+Esta avaliação é técnica, não substitui o aceite do usuário.
+
+## Histórico — primeiro incremento somente leitura
 
 `backend/apps/patients/asaas.py` contém `AsaasSandboxClient`, usado apenas no backend:
 
@@ -89,15 +162,15 @@ A escolha do provedor não confirma contrato, custos finais ou aprovação cadas
 4. Transferência com intenção persistida, controle de concorrência, recuperação
    após timeout, idempotência documentada e conciliação antes de repetir envio.
    `externalReference` por si só não será presumido garantia de idempotência.
-5. Cobrança Asaas e confirmação server-side, webhook autenticado, eventos duplicados
-   e fora de ordem, conciliação e compatibilidade com reservas e PayPal existentes.
+5. Webhook autenticado Asaas, eventos duplicados e fora de ordem e conciliação;
+   cobrança/confirmação manual sandbox já implementadas no segundo incremento.
 6. Sandbox externo com conta fictícia autorizada e aceite integrado. Uso real,
    contratação e publicação dependem de aprovação específica e prontidão operacional.
 
 Documentos clínicos/assinatura, vídeo e autorização de menores continuam no escopo
 solicitado, mas não são implementados ou liberados pela escolha do provedor financeiro.
 
-## Testes e evidências
+## Histórico — testes e evidências do primeiro incremento
 
 Testes: `backend/apps/patients/test_asaas.py` e cenário Asaas de
 `backend/apps/accounts/test_security_settings.py`. Critérios:

@@ -4,7 +4,30 @@ Atualizado em 20/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
-### Asaas escolhido — primeiro incremento local, somente leitura
+### Asaas — cobrança Pix local e confirmação manual pelo backend
+
+Segundo incremento implementado, sem repasses/dinheiro real. Cliente fictício
+configurado por `ASAAS_SANDBOX_CUSTOMER_ID`, além de chave/opt-in existentes;
+PayPal preservado. Migração `patients/0010_asaas_sandbox_payment.py` gerada e
+testada, não aplicada ao banco habitual. Rotas `asaas-checkout` e
+`asaas-verify-payment` da própria consulta, com CSRF e titularidade. Intenção
+durável antes do POST; timeout nunca causa repostagem, recuperação exige uma
+única cobrança compatível. Verificação server-side de `RECEIVED`, referência,
+cliente, Pix, valor e vencimento; observação tardia vai para revisão. Código
+copia e cola de teste na UI, sem imagem QR e sem webhook Asaas nesta etapa.
+Instruções e limites: `docs/asaas.md`. Próximo: aceite externo pelo operador com
+cliente fictício; depois webhook/conciliação e financeiro/notas/repasses.
+
+Usuário relatou consulta externa de saldo bem-sucedida; o agente não fez chamada
+Asaas nem leu `.env`. Avisos locais de configuração ainda sem diagnóstico.
+Verificação: Ruff/migrações aprovados; SQLite 294 (277 aprovados/17 pulados);
+PostgreSQL local descartável 294 aprovados, inclusive concorrência; lint,
+typecheck, build e dois testes de contrato frontend aprovados. Playwright
+desktop/celular com API fictícia: preparar código, bloqueio de troca para PayPal
+e confirmação da listagem sem overflow ou erro de console. Não prova cobrança
+externa. Sem dependências novas, commit, push ou deploy. Alterações locais.
+
+### Histórico: primeiro incremento local, somente leitura
 
 Usuário pediu completar financeiro/notas, documentos/assinatura, vídeo e menores,
 confirmou repasse automático por Pix e escolheu Asaas. Contrato e pendências em

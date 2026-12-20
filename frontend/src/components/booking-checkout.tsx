@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { PatientFields } from '@/components/patient-fields'
+import { AsaasPixCheckout } from '@/components/asaas-pix-checkout'
 import { consultationDate, type BookingSelection, type Consultation } from '@/lib/consultations'
 import { requestSession, responseError } from '@/lib/session-api'
 
@@ -22,10 +23,14 @@ export async function openCheckout(id: number, signal: AbortSignal) {
 
 type Profile = { registration_complete: boolean }
 
-export function BookingCheckout({ selection }: { selection: BookingSelection }) {
+export function BookingCheckout({ selection, asaasAvailable = false }: {
+  selection: BookingSelection; asaasAvailable?: boolean
+}) {
   const [profile, setProfile] = useState<Profile | null>()
   const [error, setError] = useState('')
   const [progress, setProgress] = useState('')
+  const [reservedPix, setReservedPix] = useState<Consultation | null>(null)
+  const [pixVerified, setPixVerified] = useState(false)
   const action = useRef<AbortController | null>(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -63,6 +68,12 @@ export function BookingCheckout({ selection }: { selection: BookingSelection }) 
       if (!response.ok) throw new Error(await responseError(response))
       const row: Consultation = await response.json()
       if (row.currency !== 'BRL' || row.amount_cents !== 10000) throw new Error('Valor alterado. Revise a consulta antes de pagar.')
+      if (data.get('payment_method') === 'asaas') {
+        setReservedPix(row)
+        setProgress('')
+        action.current = null
+        return
+      }
       setProgress('Abrindo PayPal Sandbox…')
       await openCheckout(row.id, signal)
     } catch (cause) {
@@ -74,6 +85,15 @@ export function BookingCheckout({ selection }: { selection: BookingSelection }) 
       }
     }
   }
+
+  if (reservedPix) return <div className="space-y-4">
+    <h2 className="text-xl font-semibold">Reserva criada — falta confirmar o pagamento</h2>
+    <p>{selection.professionalName} · {consultationDate(selection.startsAt)} · R$ 100,00</p>
+    {pixVerified ? <p role="status">Verificação concluída. Confira a situação e o histórico em Minhas consultas.</p>
+      : <AsaasPixCheckout row={reservedPix} expired={false} disabled={false} onStarted={() => {}}
+        onVerified={() => setPixVerified(true)} />}
+    <Link href="/conta/consultas" className="inline-flex min-h-11 items-center underline">Ver minhas consultas</Link>
+  </div>
 
   return <form className="space-y-5" onSubmit={submit} aria-busy={!!progress}>
     <h2 className="text-xl font-semibold">Revise e pague sua consulta</h2>
@@ -90,12 +110,18 @@ export function BookingCheckout({ selection }: { selection: BookingSelection }) 
         <PatientFields needsBirth={!profile} />
       </>}
       <p className="flex justify-between border-t border-border pt-4 text-lg font-semibold"><span>Total</span><span>R$ 100,00</span></p>
+      {asaasAvailable && <label className="block space-y-2 text-sm font-medium">Forma de pagamento de teste
+        <select name="payment_method" className="block min-h-11 w-full rounded-md border border-input bg-white p-2" defaultValue="asaas">
+          <option value="asaas">Pix · Asaas Sandbox</option><option value="paypal">PayPal Sandbox</option>
+        </select>
+      </label>}
+      {asaasAvailable && <p className="text-sm">Pix local de teste: simule somente no painel Sandbox do Asaas, nunca no aplicativo do banco. O prazo da reserva continua o mesmo.</p>}
       <p className="text-sm">PayPal Sandbox · Sem dinheiro real. Use uma conta Personal de teste. O horário fica protegido por até 15 minutos, no máximo até o início da consulta. Só o pagamento confirmado garante o agendamento.</p>
       <details className="text-sm"><summary className="cursor-pointer py-2 font-medium">Cancelamento e remarcação</summary>
         Com pelo menos 24 horas de antecedência, você pode cancelar ou remarcar sem custo. Pedidos tardios e faltas passam por análise. Se a profissional cancelar ou faltar, você poderá remarcar ou solicitar reembolso integral. O reembolso depende de confirmação financeira e não é automático.
       </details>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" required className="size-5 shrink-0" />Li e aceito a política de cancelamento e remarcação de 08/12/2026.</label>
-      <Button type="submit" className="w-full" size="lg">{progress || 'Pagar R$ 100,00 e confirmar consulta'}</Button>
+      <Button type="submit" className="w-full" size="lg">{progress || 'Reservar R$ 100,00 e continuar para pagamento'}</Button>
     </fieldset>
     {error && <p role="alert" className="text-destructive">{error} <Link href="/conta/consultas" className="underline">Ver minhas consultas</Link></p>}
   </form>

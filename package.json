@@ -12,6 +12,7 @@
     "test:public": "node --test frontend/tests/public-site.test.mjs",
     "test:calendar": "node --test frontend/tests/professional-calendar.test.mjs",
     "test:deploy": "node --test frontend/tests/deployment-config.test.mjs",
+    "test:asaas": "node --test frontend/tests/asaas-pix.test.mjs",
     "lint": "npm run lint --workspace frontend"
   }
 }
