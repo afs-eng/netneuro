@@ -9,7 +9,14 @@ from django.utils import timezone
 from apps.professionals.availability import BRASILIA
 
 from . import bookings
-from .asaas import IDENTIFIER, AsaasSandboxClient, require_sandbox, sandbox_enabled, unavailable
+from .asaas import (
+    IDENTIFIER,
+    AsaasRejected,
+    AsaasSandboxClient,
+    require_sandbox,
+    sandbox_enabled,
+    unavailable,
+)
 from .care_views import Conflict
 from .models import AsaasSandboxPayment, PayPalSandboxOrder
 
@@ -20,7 +27,7 @@ def available():
                 and IDENTIFIER.fullmatch(settings.ASAAS_SANDBOX_CUSTOMER_ID))
 
 
-def validate_payment(data, row, order, payment_id=None):
+def validate_payment(data, row, order, payment_id=None, *, allow_refunds=False):
     try:
         amount = data["value"]
         valid = (
@@ -33,7 +40,7 @@ def validate_payment(data, row, order, payment_id=None):
             and Decimal(amount) * 100 == row.amount_cents
             and data["dueDate"] == order.due_date.isoformat()
             and data.get("deleted", False) is False
-            and not data.get("refunds") and not data.get("split")
+            and (allow_refunds or not data.get("refunds")) and not data.get("split")
         )
     except (KeyError, TypeError, InvalidOperation):
         valid = False
@@ -41,7 +48,7 @@ def validate_payment(data, row, order, payment_id=None):
         raise Conflict("Cobrança Pix incompatível. Nenhum pagamento presumido; requer conciliação.")
 
 
-def recover_payment(client, row, order):
+def recover_payment(client, row, order, *, allow_refunds=False):
     if order.payment_id:
         return order.payment_id
     result = client.find_payments(str(row.checkout_reference))
@@ -51,7 +58,7 @@ def recover_payment(client, row, order):
             or not isinstance(matches[0], dict)):
         raise Conflict("Criação do Pix ainda incerta ou divergente. Não pague novamente; "
                        "aguarde e tente verificar ou procure o suporte.")
-    validate_payment(matches[0], row, order)
+    validate_payment(matches[0], row, order, allow_refunds=allow_refunds)
     store_payment_id(order, matches[0]["id"])
     return order.payment_id
 
@@ -92,11 +99,30 @@ def checkout(row):
             defaults={"customer_id": customer, "due_date": timezone.localdate(timezone=BRASILIA)},
         )
     client = AsaasSandboxClient()
+    if not created and order.creation_rejected:
+        # Só uma rejeição explícita e estruturada autoriza nova tentativa. Nunca timeout.
+        result = client.find_payments(str(row.checkout_reference))
+        if (result.get("totalCount") == 0 and result.get("hasMore") is False
+                and result.get("data") == []):
+            with transaction.atomic():
+                current, patient, profile, link = bookings.lock_consultation(row)
+                require_pending(current, patient, profile, link)
+                stored = AsaasSandboxPayment.objects.select_for_update().get(pk=order.pk)
+                if stored.creation_rejected and not stored.payment_id:
+                    stored.creation_rejected = False
+                    stored.save(update_fields=["creation_rejected"])
+                    created = True
     if created:
-        data = client.create_pix_payment(
-            customer_id=order.customer_id, reference=str(row.checkout_reference),
-            amount_cents=row.amount_cents, due_date=order.due_date,
-        )
+        try:
+            data = client.create_pix_payment(
+                customer_id=order.customer_id, reference=str(row.checkout_reference),
+                amount_cents=row.amount_cents, due_date=order.due_date,
+            )
+        except AsaasRejected:
+            AsaasSandboxPayment.objects.filter(pk=order.pk, payment_id__isnull=True).update(
+                creation_rejected=True,
+            )
+            raise
         validate_payment(data, row, order)
         store_payment_id(order, data["id"])
     payment_id = recover_payment(client, row, order)
@@ -117,20 +143,52 @@ def checkout(row):
             "expires_at": current.expires_at.isoformat()}
 
 
-def verify_payment(row):
+def verify_payment(row, *, allow_pending=False, expected_event=None):
     require_sandbox()
     order = AsaasSandboxPayment.objects.filter(consultation=row).first()
     if order is None:
         raise Conflict("Nenhum Pix Asaas iniciado para esta reserva.")
     client = AsaasSandboxClient()
-    payment_id = recover_payment(client, row, order)
+    payment_id = recover_payment(client, row, order, allow_refunds=True)
     data = client.get_payment(payment_id)
-    validate_payment(data, row, order, payment_id)
-    if data.get("status") != "RECEIVED":
-        raise Conflict("Pix ainda não recebido no Asaas Sandbox. Nenhum pagamento presumido.")
+    validate_payment(data, row, order, payment_id, allow_refunds=True)
+    status = data.get("status")
+    alert = None
+    if status == "REFUNDED":
+        alert = "refunded"
+    elif data.get("refunds") or status in (
+        "REFUND_REQUESTED", "REFUND_IN_PROGRESS", "CHARGEBACK_REQUESTED",
+        "CHARGEBACK_DISPUTE", "AWAITING_CHARGEBACK_REVERSAL",
+    ):
+        alert = "review"
+    if ((expected_event == "PAYMENT_RECEIVED" and status != "RECEIVED" and not alert)
+            or (expected_event in ("PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED",
+                                   "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_CHARGEBACK_REQUESTED",
+                                   "PAYMENT_CHARGEBACK_DISPUTE") and not alert)):
+        raise unavailable("webhook", "awaiting_provider_sync")
     with transaction.atomic():
         current, _, _, _ = bookings.lock_consultation(row)
         order = AsaasSandboxPayment.objects.select_for_update().get(pk=order.pk)
+        if alert or order.financial_status in ("review", "refunded"):
+            target = "refunded" if "refunded" in (alert, order.financial_status) else "review"
+            if order.financial_status != target:
+                order.financial_status = target
+                order.save(update_fields=["financial_status"])
+                current.revision += 1
+                bookings.event(current, f"asaas_{target}", None)
+            current.needs_review = True
+            # A confirmação histórica exige pagamento no banco. O alerta financeiro
+            # é separado; não apagamos recebimento nem enfraquecemos essa constraint.
+            if current.payment_status == "not_configured":
+                current.payment_status = "review"
+            current.save(update_fields=["needs_review", "payment_status", "revision"])
+            row.refresh_from_db()
+            return row
+        if status != "RECEIVED":
+            if allow_pending:
+                row.refresh_from_db()
+                return row
+            raise Conflict("Pix ainda não recebido no Asaas Sandbox. Nenhum pagamento presumido.")
         if order.first_received_at is None:
             # Sandbox não fornece hora bancária no paymentDate. Usar a primeira observação
             # local, conservadora: recebimento observado após expiração entra em análise.
@@ -141,5 +199,7 @@ def verify_payment(row):
             payment_id=payment_id, amount_cents=current.amount_cents, currency=current.currency,
             paid_at=order.first_received_at,
         )
+        order.financial_status = "received"
+        order.save(update_fields=["financial_status"])
     row.refresh_from_db()
     return row

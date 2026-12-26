@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { parseAsaasPix, type AsaasPix } from '@/lib/asaas-pix'
 import type { Consultation } from '@/lib/consultations'
+import { pixResult, type PixResult } from '@/lib/pix-result'
 import { requestSession, responseError } from '@/lib/session-api'
 
 export function AsaasPixCheckout({ row, expired, disabled, onStarted, onVerified }: {
   row: Consultation; expired: boolean; disabled: boolean
-  onStarted: () => void; onVerified: () => void
+  onStarted: () => void; onVerified: (result: PixResult) => void
 }) {
   const [pix, setPix] = useState<AsaasPix | null>(null)
   const [busy, setBusy] = useState(false)
@@ -47,8 +48,10 @@ export function AsaasPixCheckout({ row, expired, disabled, onStarted, onVerified
         setMessage('Código de teste preparado. Simule o pagamento no painel Sandbox do Asaas e depois clique em Verificar Pix.')
       } else {
         // A resposta atualiza a listagem; o navegador não decide aprovação financeira.
+        const result = pixResult(data, row.id)
         setPix(null)
-        onVerified()
+        setMessage(result.message)
+        onVerified(result)
       }
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error && !(cause instanceof TypeError)

@@ -22,6 +22,7 @@
 
 Carregue as skills locais relevantes antes de tarefas especializadas:
 
+- `netneuro-workflow`: comando `/netneuro` para diagnóstico, implantação delimitada do processo, implementação, revisão e triagem; uso e verificações em `docs/workflow.md`.
 - `netneuro-django-api`: modelos, autenticação, permissões e endpoints.
 - `netneuro-nextjs`: frontend, integração, renderização e metadados.
 - `netneuro-ui`: componentes, formulários, responsividade e acessibilidade.

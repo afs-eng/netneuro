@@ -11,7 +11,13 @@ from rest_framework.test import APIClient, APITestCase
 
 from . import test_bookings
 from .asaas import AsaasUnavailable
-from .models import AsaasSandboxPayment, Consultation, PaymentReceipt, PayPalSandboxOrder
+from .models import (
+    AsaasSandboxEvent,
+    AsaasSandboxPayment,
+    Consultation,
+    PaymentReceipt,
+    PayPalSandboxOrder,
+)
 
 
 @override_settings(DEBUG=True, ASAAS_SANDBOX_ENABLED=True,
@@ -77,8 +83,7 @@ class AsaasPaymentTests(APITestCase):
 
     def test_pending_confirmed_or_refunded_is_not_received_pix(self, client):
         row, transport, _ = self.start_checkout(client)
-        for data in ({"status": "PENDING"}, {"status": "CONFIRMED"}, {"status": "REFUNDED"},
-                     {"status": "RECEIVED", "refunds": [{"status": "PENDING"}]}):
+        for data in ({"status": "PENDING"}, {"status": "CONFIRMED"}):
             with self.subTest(data=data):
                 transport.get_payment.return_value = self.payment(row, **data)
                 self.assertEqual(self.client.post(f"{self.url}{row.pk}/asaas-verify-payment/", {})
@@ -269,6 +274,34 @@ class AsaasConcurrencyTests(TransactionTestCase):
                                            payment_id="pay_synthetic1")
         mock.return_value.get_payment.return_value = self.payment(row, status="RECEIVED")
         self.assertEqual(self.parallel_actions(row, "asaas-verify-payment"), [200, 200])
+        self.assertEqual(PaymentReceipt.objects.count(), 1)
+        self.assertEqual(row.events.filter(kind="payment_confirmed").count(), 1)
+
+    @skipUnlessDBFeature("has_select_for_update")
+    @override_settings(ASAAS_SANDBOX_WEBHOOK_TOKEN="synthetic-webhook-token-0123456789-abcd")
+    @patch("apps.patients.asaas_payments.AsaasSandboxClient")
+    def test_parallel_webhook_delivery_preserves_one_receipt_and_event(self, mock):
+        row = Consultation.objects.get(pk=self.reserve().data["id"])
+        AsaasSandboxPayment.objects.create(
+            consultation=row, customer_id="cus_synthetic", due_date=timezone.localdate(),
+            payment_id="pay_synthetic1",
+        )
+        mock.return_value.get_payment.return_value = self.payment(row, status="RECEIVED")
+        barrier = Barrier(2)
+        def notify(_):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                return APIClient().post('/api/v1/payments/asaas/sandbox/webhook/', {
+                    'id': 'evt_synthetic1', 'event': 'PAYMENT_RECEIVED',
+                    'payment': {'id': 'pay_synthetic1'},
+                }, format='json', HTTP_ASAAS_ACCESS_TOKEN='synthetic-webhook-token-0123456789-abcd'
+                ).status_code
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(list(pool.map(notify, range(2))), [200, 200])
+        self.assertEqual(AsaasSandboxEvent.objects.count(), 1)
         self.assertEqual(PaymentReceipt.objects.count(), 1)
         self.assertEqual(row.events.filter(kind="payment_confirmed").count(), 1)
 

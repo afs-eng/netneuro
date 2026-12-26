@@ -15,6 +15,7 @@ Não foram instalados pacotes externos, plugins ou agentes autônomos. A skill d
 
 | ID | Quando usar |
 | --- | --- |
+| `netneuro-workflow` | `/netneuro`: diagnóstico, processo local, incremento, revisão e triagem; [guia de uso](workflow.md) |
 | `netneuro-django-api` | Django, DRF, modelos, permissões e PostgreSQL |
 | `netneuro-nextjs` | Next.js, React, TypeScript e integração com a API |
 | `netneuro-ui` | Tailwind 4, shadcn, Radix e acessibilidade |

@@ -8,7 +8,14 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 
-from .models import CareRelationship, Consultation, ConsultationEvent, Patient, PaymentReceipt
+from .models import (
+    AsaasSandboxPayment,
+    CareRelationship,
+    Consultation,
+    ConsultationEvent,
+    Patient,
+    PaymentReceipt,
+)
 from .test_care import professional
 
 
@@ -65,6 +72,20 @@ class ManagementConsultationTests(APITestCase):
         self.operator.is_staff = False
         self.operator.save()
         self.assertEqual(self.client.get(f'{self.url}{row.pk}/').status_code, 403)
+
+    def test_asaas_refund_is_financial_review_without_erasing_historical_paid(self):
+        self.authorize()
+        row = self.row(status='confirmed', payment_status='paid')
+        AsaasSandboxPayment.objects.create(
+            consultation=row, customer_id='cus_synthetic', payment_id='pay_synthetic',
+            due_date=timezone.localdate(), financial_status='refunded',
+        )
+        result = self.client.get(self.url, {'category': 'payment_review'}).data
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(result['results'][0]['payment_status'], 'review')
+        self.assertEqual(result['results'][0]['asaas_financial_status'], 'refunded')
+        row.refresh_from_db()
+        self.assertEqual(row.payment_status, 'paid')
 
     def test_only_pending_rows_and_disjoint_categories_without_duplicate_receipts(self):
         self.authorize()

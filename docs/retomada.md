@@ -4,6 +4,39 @@ Atualizado em 20/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Workflow local de engenharia — 26/12/2026
+
+Pacote indicado em `aux/netneuro-workflow-opencode` revisado e preservado como
+referência; versão adaptada instalada em `.opencode/skills/netneuro-workflow/`
+com comando `.opencode/commands/netneuro.md`. Guia em `docs/workflow.md`.
+Usa as skills atuais, recebimento pela plataforma e repasse mensal; execução
+sequencial, diagnóstico sem escrita e implantação restrita ao escopo aprovado.
+Não cria automaticamente CI, agentes, hooks, coletores ou funcionalidades.
+Carregamento real da skill confirmado; presença do slash command na interface
+ainda depende de conferência pelo operador. Checagem de setup e exemplo CSV
+aprovados; testes locais do avaliador e diff verificados. Sem alterações ao produto,
+integrações, configuração global, commit/push/deploy ou subagentes. Alterações
+anteriores de Pix abaixo preservadas; instalação do workflow não as publica.
+
+### Incremento Pix: webhook, conciliação, estornos e resultado da interface
+
+Usuário validou manualmente Pix Sandbox hospedado: cobrança, recebimento simulado
+e consulta confirmada. Depois autorizou ajustes recomendados. Incremento local:
+endpoint Asaas autenticado por token exclusivo, reconsulta server-side, eventos
+deduplicados, comando `reconcile_asaas_sandbox`, classificação financeira persistente
+de estorno/análise sem apagar recibo, recuperação apenas de rejeição explícita e
+título de resultado corrigido. Migração aditiva `patients/0011`; nova variável
+opcional `ASAAS_SANDBOX_WEBHOOK_TOKEN`. Detalhes/ativação em `docs/asaas.md`.
+
+316 testes PostgreSQL local aprovados; SQLite 298 aprovados/18 pulados. Ruff,
+checagem de migrações, lint/typecheck/build e 3 testes Pix aprovados. Navegador local
+com API fictícia em desktop/celular validou confirmação/análise/estorno sem overflow.
+Sem commit/push/deploy, acesso ao Render ou chamada externa Asaas neste incremento.
+Webhook hospedado ainda depende de publicação, migração, token e cadastro privado
+no painel Sandbox. Não há agendador de conciliação, liberação de alerta financeiro,
+notas, extrato ou repasses. Próximo passo: revisar/publicar apenas com autorização,
+ativar webhook no ambiente existente e comprovar recebimento sem verificação manual.
+
 ### Pix Asaas preparado para homologação no Render, sem DEBUG
 
 Usuário pediu que o Pix funcione no backend Render existente. Implementado gate

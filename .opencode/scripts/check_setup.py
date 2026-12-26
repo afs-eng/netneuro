@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = (
+    "netneuro-workflow",
     "netneuro-django-api",
     "netneuro-nextjs",
     "netneuro-ui",
@@ -83,6 +84,26 @@ def main() -> None:
         ROOT / ".opencode/skills/netneuro-crp-verification/references/implementation.md"
     )
     require(crp_reference.is_file(), "Falta guia de implementação da skill de CRP.")
+    workflow = ROOT / ".opencode/skills/netneuro-workflow"
+    workflow_content = (workflow / "SKILL.md").read_text()
+    command = (ROOT / ".opencode/commands/netneuro.md").read_text()
+    require(command.startswith("---\n"), "Comando sem frontmatter.")
+    metadata = command.split("---", 2)[1]
+    require("subagent: false\n" in metadata, "Comando deve permanecer na sessão atual.")
+    require("$ARGUMENTS" in command, "Comando não encaminha argumentos.")
+    require("!`" not in command, "Comando não deve interpolar shell.")
+    require("netneuro-workflow" in command, "Comando não carrega a skill.")
+    require((ROOT / "docs/workflow.md").is_file(), "Falta guia de uso do workflow.")
+    for relative in (
+        "references/implantacao.md", "scripts/avaliar.py",
+        "scripts/test_avaliar.py", "scripts/exemplo.csv",
+    ):
+        require((workflow / relative).is_file(), f"Falta arquivo do workflow: {relative}.")
+    for skill in set(re.findall(r"`(netneuro-[a-z-]+)`", workflow_content)):
+        require(
+            (ROOT / ".opencode/skills" / skill / "SKILL.md").is_file(),
+            f"Workflow aponta a skill inexistente: {skill}.",
+        )
     print(
         f"OK: JSON, 3 MCPs, {len(SKILLS + SECURITY_SKILLS)} skills e guardrails locais. "
         "Não testa conexão, navegador ou eficácia das auditorias."

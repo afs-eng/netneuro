@@ -18,8 +18,10 @@ Asaas foi escolhido para o futuro recebimento e repasse mensal via Pix. O
 [incremento atual](docs/asaas.md) permite cobrança Pix de teste e verificação pelo
 backend no sandbox local ou em homologação hospedada explícita, desativado por
 padrão e com cliente fictício configurado. No Render, manter `DJANGO_DEBUG=false`.
-Preserva PayPal; não envia repasses. Cadastro de chaves, financeiro, notas, webhook
-Asaas e uso com dinheiro real continuam pendentes.
+Preserva PayPal; não envia repasses. Webhook autenticado, conciliação por comando e
+tratamento conservador de estornos implementados localmente; ativação/validação do
+webhook hospedado pendentes. Cadastro de chaves, financeiro, notas e uso com dinheiro
+real continuam pendentes. Veja [ativação e limites](docs/asaas.md).
 
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
 

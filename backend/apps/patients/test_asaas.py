@@ -6,13 +6,28 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
 
-from .asaas import AsaasSandboxClient, AsaasUnavailable
+from .asaas import AsaasRejected, AsaasSandboxClient, AsaasUnavailable
 
 
 @override_settings(DEBUG=True, ASAAS_SANDBOX_ENABLED=True,
                    ASAAS_SANDBOX_API_KEY="$aact_hmlg_synthetic-key")
 @patch("apps.patients.asaas.HTTPSConnection")
 class AsaasSandboxClientTests(SimpleTestCase):
+    def test_only_structured_validation_rejection_allows_retry(self, connection):
+        kwargs = dict(customer_id="cus_synthetic", reference="synthetic-reference",
+                      amount_cents=10000, due_date=date(2026, 12, 20))
+        self.response(connection, {"errors": [{"code": "invalid_object",
+                                             "description": "sensitive-details"}]}, status=400)
+        with self.assertRaises(AsaasRejected) as caught:
+            AsaasSandboxClient().create_pix_payment(**kwargs)
+        self.assertNotIn("sensitive", str(caught.exception))
+        for body, status in (({}, 400), ({"errors": []}, 400),
+                             ({"errors": [{"code": "unknown"}]}, 400),
+                             ({"errors": [{"code": "invalid_object"}]}, 500)):
+            self.response(connection, body, status=status)
+            with self.assertRaises(AsaasUnavailable):
+                AsaasSandboxClient().create_pix_payment(**kwargs)
+
     def response(self, connection, data, status=200):
         response = connection.return_value.getresponse.return_value
         response.status = status

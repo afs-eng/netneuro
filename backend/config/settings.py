@@ -47,6 +47,7 @@ ASAAS_SANDBOX_ENABLED = env.bool("ASAAS_SANDBOX_ENABLED", default=False)
 ASAAS_SANDBOX_API_KEY = os.environ.get("ASAAS_SANDBOX_API_KEY", "").strip()
 # Cliente fictício criado pelo operador no sandbox. Não enviar cadastro real do paciente.
 ASAAS_SANDBOX_CUSTOMER_ID = env("ASAAS_SANDBOX_CUSTOMER_ID", default="").strip()
+ASAAS_SANDBOX_WEBHOOK_TOKEN = os.environ.get("ASAAS_SANDBOX_WEBHOOK_TOKEN", "").strip()
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 if not DEBUG and (SECRET_KEY.startswith("dev-only") or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured("Configure uma DJANGO_SECRET_KEY forte para produção.")

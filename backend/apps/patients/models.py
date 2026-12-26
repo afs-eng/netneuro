@@ -329,3 +329,13 @@ class AsaasSandboxPayment(models.Model):
     creation_started_at = models.DateTimeField(auto_now_add=True)
     # Primeiro RECEIVED verificado no sandbox, não horário bancário da liquidação.
     first_received_at = models.DateTimeField(null=True, editable=False)
+    creation_rejected = models.BooleanField(default=False, editable=False)
+    financial_status = models.CharField(max_length=20, default="pending", editable=False)
+
+
+class AsaasSandboxEvent(models.Model):
+    """Deduplicação de notificações; nunca armazena o corpo ou credenciais."""
+
+    event_id = models.CharField(max_length=128, unique=True)
+    payment = models.ForeignKey(AsaasSandboxPayment, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)

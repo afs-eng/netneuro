@@ -5,6 +5,7 @@ export type Consultation = {
   amount_cents: number; professional_cents: number; currency: string; needs_review: boolean
   paypal_checkout_started?: boolean
   asaas_checkout_started?: boolean
+  asaas_financial_status?: 'pending' | 'received' | 'review' | 'refunded' | null
   checkout_provider?: 'paypal-sandbox' | 'asaas-sandbox' | null
   patient_contact_allowed: boolean; contact_opens_at: string
   status: 'reserved' | 'expired' | 'confirmed' | 'cancelled' | 'completed' | 'patient_absent' | 'professional_absent'
@@ -24,6 +25,8 @@ export const paymentStatuses: Record<Consultation['payment_status'], string> = {
   review: 'Pagamento em conciliação', refund_requested: 'Reembolso solicitado — ainda não devolvido',
 }
 export const consultationEvents: Record<string, string> = {
+  asaas_review: 'Pendência financeira Asaas — requer análise',
+  asaas_refunded: 'Estorno confirmado no Asaas — requer análise',
   contact_allowed: 'Paciente autorizou contato pelo WhatsApp',
   contact_revoked: 'Paciente retirou a autorização de contato',
   reserved: 'Reserva criada', cancel: 'Cancelamento registrado',

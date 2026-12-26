@@ -1,0 +1,7 @@
+categoria,versao,agente,caso,tentativa,resultado,retrabalho,segundos,critica
+agenda,v1,ficticio-a,reserva,1,ok,0,30,0
+agenda,v1,ficticio-a,acesso-negado,1,ok,0,35,0
+agenda,v1,ficticio-a,concorrencia,1,falha,1,60,0
+agenda,v1,ficticio-b,reserva,1,ok,0,28,0
+agenda,v1,ficticio-b,acesso-negado,1,falha,2,55,1
+agenda,v1,ficticio-b,concorrencia,1,incompleta,0,70,0

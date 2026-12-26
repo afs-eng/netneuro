@@ -22,6 +22,12 @@ class AsaasUnavailable(APIException):
     default_detail = "Asaas Sandbox indisponível ou não configurado. Nenhum pagamento presumido."
 
 
+class AsaasRejected(APIException):
+    status_code = 409
+    default_detail = ("Criação recusada pelo Asaas. Confira o cadastro fictício no Sandbox; "
+                      "depois tente preparar o Pix nesta mesma reserva, antes de expirar.")
+
+
 def unavailable(stage, reason):
     # Categorias internas, nunca chave, identificador, URL, corpo ou exceção do provedor.
     logger.warning("asaas_sandbox stage=%s reason=%s", stage, reason)
@@ -92,6 +98,16 @@ class AsaasSandboxClient:
             else:
                 connection.request(method, path, body=body, headers=headers)
             response = connection.getresponse()
+            if method == "POST" and response.status == 400:
+                payload = response.read(MAX_RESPONSE_BYTES + 1)
+                if len(payload) <= MAX_RESPONSE_BYTES:
+                    data = json.loads(payload)
+                    errors = data.get("errors") if isinstance(data, dict) else None
+                    if (isinstance(errors, list) and errors
+                            and all(isinstance(item, dict) and item.get("code") == "invalid_object"
+                                    for item in errors)):
+                        raise AsaasRejected()
+                raise unavailable(stage, "ambiguous_rejection")
             if response.status not in ((200, 201) if method == "POST" else (200,)):
                 raise unavailable(stage, f"http_{response.status:d}")
             payload = response.read(MAX_RESPONSE_BYTES + 1)

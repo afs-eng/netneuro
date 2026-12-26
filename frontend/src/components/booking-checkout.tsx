@@ -7,6 +7,7 @@ import { PatientFields } from '@/components/patient-fields'
 import { AsaasPixCheckout } from '@/components/asaas-pix-checkout'
 import { consultationDate, type BookingSelection, type Consultation } from '@/lib/consultations'
 import { requestSession, responseError } from '@/lib/session-api'
+import type { PixResult } from '@/lib/pix-result'
 
 export async function openCheckout(id: number, signal: AbortSignal) {
   const response = await requestSession(`/api/v1/me/consultations/${id}/checkout/`, 'POST', {}, signal)
@@ -30,8 +31,10 @@ export function BookingCheckout({ selection, asaasAvailable = false }: {
   const [error, setError] = useState('')
   const [progress, setProgress] = useState('')
   const [reservedPix, setReservedPix] = useState<Consultation | null>(null)
-  const [pixVerified, setPixVerified] = useState(false)
+  const [pixVerified, setPixVerified] = useState<PixResult | null>(null)
+  const pixResultHeading = useRef<HTMLHeadingElement>(null)
   const action = useRef<AbortController | null>(null)
+  useEffect(() => { if (pixVerified) pixResultHeading.current?.focus() }, [pixVerified])
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/v1/me/patient/', { cache: 'no-store', signal: controller.signal })
@@ -87,11 +90,11 @@ export function BookingCheckout({ selection, asaasAvailable = false }: {
   }
 
   if (reservedPix) return <div className="space-y-4">
-    <h2 className="text-xl font-semibold">Reserva criada — falta confirmar o pagamento</h2>
+    <h2 ref={pixResultHeading} tabIndex={-1} className="text-xl font-semibold">{pixVerified?.title ?? 'Reserva criada — falta confirmar o pagamento'}</h2>
     <p>{selection.professionalName} · {consultationDate(selection.startsAt)} · R$ 100,00</p>
-    {pixVerified ? <p role="status">Verificação concluída. Confira a situação e o histórico em Minhas consultas.</p>
+    {pixVerified ? <p role="status">{pixVerified.message}</p>
       : <AsaasPixCheckout row={reservedPix} expired={false} disabled={false} onStarted={() => {}}
-        onVerified={() => setPixVerified(true)} />}
+        onVerified={setPixVerified} />}
     <Link href="/conta/consultas" className="inline-flex min-h-11 items-center underline">Ver minhas consultas</Link>
   </div>
 

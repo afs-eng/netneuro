@@ -61,6 +61,17 @@ class ConsultationOutput(serializers.ModelSerializer):
     checkout_provider = serializers.SerializerMethodField()
     patient_contact_allowed = serializers.SerializerMethodField()
     contact_opens_at = serializers.SerializerMethodField()
+    asaas_financial_status = serializers.SerializerMethodField()
+    payment_status = serializers.SerializerMethodField()
+
+    def get_payment_status(self, obj):
+        if self.get_asaas_financial_status(obj) in ("refunded", "review"):
+            return "review"
+        return obj.payment_status
+
+    def get_asaas_financial_status(self, obj):
+        order = getattr(obj, "asaassandboxpayment", None)
+        return order.financial_status if order else None
 
     def get_patient_contact_allowed(self, obj):
         return bookings.patient_contact_allowed(obj)
@@ -94,7 +105,7 @@ class ConsultationOutput(serializers.ModelSerializer):
                   "professional_cents", "currency", "policy_version", "policy_accepted_at",
                   "revision", "needs_review", "events", "paypal_checkout_started",
                   "patient_contact_allowed", "contact_opens_at", "asaas_checkout_started",
-                  "checkout_provider")
+                  "checkout_provider", "asaas_financial_status")
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -185,7 +196,7 @@ class ConsultationActionView(ConsultationListView):
                 raise Conflict("A reserva expirou ou não está aguardando pagamento.")
             return Response(paypal.checkout(row))
         if self.action == "room":
-            if row.status != "confirmed" or row.payment_status != "paid":
+            if row.status != "confirmed" or row.payment_status != "paid" or row.needs_review:
                 raise Conflict("Somente uma consulta confirmada pode ter sala de atendimento.")
             check_participants(row)
             # Sem URL compartilhada/pública como substituto de autorização.

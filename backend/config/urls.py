@@ -15,6 +15,7 @@ from apps.accounts.views import (
     ReadinessView,
     RegisterView,
 )
+from apps.patients.asaas_views import AsaasSandboxWebhookView
 from apps.patients.booking_views import (
     ConsultationActionView,
     ConsultationDetailView,
@@ -48,6 +49,8 @@ router = DefaultRouter()
 router.register("professionals", ProfessionalViewSet, basename="professional")
 
 urlpatterns = [
+    path("api/v1/payments/asaas/sandbox/webhook/", AsaasSandboxWebhookView.as_view(),
+         name="asaas-sandbox-webhook"),
     path("admin/", admin.site.urls),
     path('api/v1/management/consultations/', ConsultationQueue.as_view(),
          name='consultation-queue'),

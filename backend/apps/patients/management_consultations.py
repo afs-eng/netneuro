@@ -2,7 +2,7 @@
 
 from django.conf import settings
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, Exists, OuterRef, Q, Value, When
+from django.db.models import Case, Count, Exists, F, OuterRef, Q, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -19,11 +19,12 @@ CATEGORIES = ('payment_review', 'refund_requested', 'absence', 'operational')
 EVENT_KINDS = (
     'reserved', 'payment_confirmed', 'payment_review', 'rescheduled_from', 'reschedule',
     'cancel', 'late_cancellation_requested', 'completed', 'patient_absent', 'professional_absent',
+    'asaas_refunded', 'asaas_review',
 )
 FIELDS = (
     'id', 'patient_ref', 'professional_ref', 'starts_at', 'ends_at', 'expires_at', 'status',
     'payment_status', 'needs_review', 'receipt_review', 'category', 'amount_cents', 'currency',
-    'revision', 'created_at',
+    'revision', 'created_at', 'asaas_financial_status',
 )
 
 
@@ -54,7 +55,8 @@ def pending_rows():
         | Q(status__in=['patient_absent', 'professional_absent']),
     ).annotate(
         category=Case(
-            When(Q(payment_status='review') | Q(receipt_review=True),
+            When(Q(payment_status='review') | Q(receipt_review=True)
+                 | Q(asaassandboxpayment__financial_status__in=['review', 'refunded']),
                  then=Value('payment_review')),
             When(payment_status='refund_requested', then=Value('refund_requested')),
             When(status__in=['patient_absent', 'professional_absent'], then=Value('absence')),
@@ -64,7 +66,8 @@ def pending_rows():
                          default='direct_patient_id'),
         professional_ref=Case(When(relationship__isnull=False,
                                   then='relationship__professional_id'),
-                              default='direct_professional_id'),
+                               default='direct_professional_id'),
+        asaas_financial_status=F('asaassandboxpayment__financial_status'),
     ).order_by('created_at', 'pk')
 
 
@@ -74,6 +77,8 @@ def summary(row, now):
     data.update(patient_id=row['patient_ref'], professional_id=row['professional_ref'])
     if row['status'] == 'reserved' and row['expires_at'] <= now:
         data['status'] = 'expired'
+    if row['asaas_financial_status'] in ('review', 'refunded'):
+        data['payment_status'] = 'review'
     return data
 
 

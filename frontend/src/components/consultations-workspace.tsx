@@ -104,7 +104,9 @@ export function ConsultationsWorkspace({ audience, selection }: {
           <p><time dateTime={row.starts_at}>{consultationDate(row.starts_at)}</time> · Brasília</p>
           <p className="font-semibold">{consultationStatuses[expired ? 'expired' : row.status]}</p>
           <p className="text-sm">{paymentStatuses[row.payment_status]}</p>
-          {row.needs_review && <p role="status" className="text-sm">Requer análise administrativa. Não representa reembolso concluído ou decisão sobre falta.</p>}
+          {row.asaas_financial_status === 'refunded'
+            ? <p role="status" className="text-sm">Estorno confirmado no Asaas Sandbox. Histórico preservado; a situação da consulta requer análise administrativa. Não pague novamente.</p>
+            : row.needs_review && <p role="status" className="text-sm">Requer análise administrativa. Não representa reembolso concluído ou decisão sobre falta.</p>}
           {row.status === 'reserved' && !expired && now > 0 && <p className="text-sm">Horário protegido por mais <strong className="tabular-nums">{new Date(Date.parse(row.expires_at) - now).toISOString().slice(14, 19)}</strong>. A consulta só será agendada após o pagamento.</p>}
           {audience === 'patient' && (expired || row.status === 'completed' || row.status === 'cancelled') && <Link className="inline-flex min-h-11 items-center underline" href={`/psicologas/${row.professional_id}`}>Agendar novamente</Link>}
           <div className="flex flex-wrap gap-2">
@@ -114,7 +116,7 @@ export function ConsultationsWorkspace({ audience, selection }: {
           {audience === 'patient' && (row.status === 'reserved' || row.status === 'expired' || (row.status === 'cancelled' && row.asaas_checkout_started)) &&
             <PaymentOptions key={`payment-${row.id}-${row.revision}`} row={row} expired={expired || row.status === 'cancelled'}
               asaasAvailable={!!records.asaas_pix_available} disabled={busy} onVerified={() => refresh()} />}
-          {row.status === 'confirmed' && row.payment_status === 'paid' && now < Date.parse(row.ends_at) &&
+          {row.status === 'confirmed' && row.payment_status === 'paid' && !row.needs_review && now < Date.parse(row.ends_at) &&
             <ConsultationContact key={`contact-${row.id}-${row.revision}`} row={row} audience={audience}
               now={now} disabled={busy} onConsent={decision => void mutate(
                 `/api/v1/me/consultations/${row.id}/contact-consent/`, { decision, revision: row.revision },

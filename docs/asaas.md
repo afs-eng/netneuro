@@ -9,8 +9,93 @@ substituição imediata do PayPal Sandbox existente.
 
 **Estado: Pix e confirmação server-side implementados para sandbox local e
 homologação hospedada explícita, com DEBUG desligado na hospedagem.**
-Não há cadastro de chaves Pix, extrato profissional, aprovação fiscal, webhook
-Asaas, agendador de repasses ou transferência integrada ao produto.
+Webhook autenticado e conciliação por comando implementados, ainda sem validação
+externa do webhook. Não há cadastro de chaves Pix, extrato profissional, aprovação
+fiscal, agendador de repasses ou transferência integrada ao produto.
+
+## Incremento — webhook, conciliação e estornos (20/12/2026)
+
+O usuário validou o checkout hospedado com pagamento simulado e consulta confirmada.
+Isso não valida o webhook novo nem pagamentos reais. Este incremento não foi publicado.
+
+- Migração aditiva `patients/0011`: classificação financeira, rejeição explícita de
+  criação e IDs únicos de notificações. Sem payload, CPF ou credencial persistidos.
+- Endpoint direto da API: `POST /api/v1/payments/asaas/sandbox/webhook/`.
+  O token exclusivo `ASAAS_SANDBOX_WEBHOOK_TOKEN` (32–128 caracteres ASCII)
+  deve ser igual ao `authToken` configurado privadamente no Asaas Sandbox.
+  **Nunca reutilize a chave da API como token de webhook.** Sem token válido,
+  apenas o webhook fica desabilitado; checkout e verificação manual continuam.
+- Autenticação pelo header `asaas-access-token`, sem sessão/cookie; o endpoint
+  consulta a cobrança no host Sandbox fixo antes de qualquer confirmação. Valor,
+  cliente, referência, moeda, tipo e vencimento precisam coincidir.
+- IDs de evento deduplicados; recibos continuam únicos por provedor/cobrança.
+  Falhas não são marcadas como processadas. Divergência entre notificação de
+  recebimento/estorno e consulta ao provedor solicita reentrega, sem presumir sucesso.
+- Estorno integral preserva consulta/recibo e marca `financial_status=refunded`;
+  parcial, em andamento ou histórico de devoluções entram em `review`. O bloqueio
+  é conservador e persistente, inclusive se outra consulta retornar `RECEIVED`.
+  Liberação após revisão ainda não foi implementada. Não decide falta/cancelamento
+  clínico nem executa devoluções. Contato e sala ficam bloqueados pela pendência.
+- `Consultation.payment_status` conserva o pagamento histórico para preservar a
+  constraint de confirmação; serializers do paciente/profissional e da gestão
+  mostram `review` quando existe alerta financeiro. A gestão inclui esses eventos
+  e classifica-os em conciliação. O campo `asaas_financial_status` detalha o alerta.
+- Apenas `400` com todos os erros estruturados `invalid_object` permite preparar
+  novamente na mesma reserva válida, após consulta sem cobrança e claim exclusivo.
+  **Timeout, erro desconhecido, resposta inválida e falha de rede nunca liberam POST.**
+  Tentativas antigas já incertas continuam exigindo conciliação.
+- Recebimento observado depois do prazo continua em análise, sem assumir horário
+  bancário a partir da data do provedor. Confirmação por webhook não atualiza uma
+  página já aberta em tempo real: recarregue consultas ou use Verificar Pix.
+
+### Ativação no ambiente existente — somente após publicação autorizada
+
+1. Confirmar backup/restauração e aplicação de `0011` no banco Render existente.
+2. Configurar privadamente `ASAAS_SANDBOX_WEBHOOK_TOKEN` na API, preservando os
+   demais guardrails. Não é uma variável `NEXT_PUBLIC_`.
+3. No painel Asaas **Sandbox**, cadastrar webhook apontando diretamente para
+   `https://netneuro-api-homolog.onrender.com/api/v1/payments/asaas/sandbox/webhook/`
+   com o mesmo token. Selecionar eventos de cobrança, especialmente recebimento,
+   estorno integral/parcial/em andamento e chargeback. Nenhum webhook é criado
+   automaticamente por este código.
+4. Com dados fictícios, criar nova reserva, simular recebimento antes da expiração
+   e recarregar consultas **sem usar Verificar Pix**, para comprovar o webhook.
+   Depois testar estorno separado, repetição e reentrega. Conferir logs sem headers
+   nem corpos de cobrança. Não usar aplicativo de banco.
+5. Para recuperar eventos perdidos, há conciliação operacional limitada e paginada:
+
+   ```sh
+   uv run python manage.py reconcile_asaas_sandbox --limit 100 --after-id 0
+   ```
+
+   Executar somente em ambiente explicitamente configurado/autorizado. O comando
+   lê o provedor e atualiza o estado local; não cria cobranças nem transferências.
+   Examina também consultas já confirmadas para detectar estornos. Retorna contagens
+   e cursor numérico, sem dados cadastrais. Erros deixam saída não-zero e pendências
+   para revisão. Não foi instalado agendamento nem job no Render Free.
+
+### Evidências locais deste incremento
+
+Suíte completa: 316 testes aprovados no PostgreSQL local isolado; SQLite com 298
+aprovados/18 pulados. Inclui webhook paralelo, deduplicação, autenticação, estorno
+persistente, indisponibilidade e retry conservador. Frontend: lint/typecheck/build,
+3 testes Pix. Navegador com API inteiramente fictícia em desktop 1440×900 e celular
+390×844: título correto, aviso de análise, código removido, estorno explícito, contato
+oculto, sem overflow ou erros de console no build local. Nenhuma chamada externa
+ao Asaas nem execução de migração no Render por este incremento.
+
+Autoavaliação do incremento (1–5):
+
+| Eixo | Nota | Evidência/limite |
+|---|---|---|
+| Precisão | 4 | 316 testes PostgreSQL; webhook externo ainda não observado. |
+| Completude | 4 | UI/webhook/estornos/retry prontos; conciliação não agendada. |
+| Clareza | 4 | Limites de Sandbox e alertas explícitos; histórico documental extenso. |
+| Ação | 4 | Roteiro e comando disponíveis; token/publicação dependem do operador. |
+| Concisão | 4 | Reutiliza locks/recibos existentes; documentação preserva histórico longo. |
+
+Média 4,0. Prioridades: validar webhook hospedado; depois decidir agendamento e
+procedimento autorizado de resolução financeira. Aceite final é do usuário.
 
 ## Render — habilitar nos serviços existentes
 
@@ -54,10 +139,11 @@ Desativar novas chamadas Asaas com `ASAAS_SANDBOX_ENABLED=false` e publicação
 revisada; isso bloqueia também verificação de cobranças iniciadas. Preservar
 intenções/recibos para conciliação e não trocar para PayPal na mesma reserva.
 
-Ainda sem webhook Asaas ou transferência: confirmar segue sendo uma ação manual
-do paciente, sempre consultada e validada pelo backend. Aceite externo pendente.
+O teste manual hospedado foi validado pelo usuário. Webhook e conciliação estão
+implementados no incremento descrito acima, mas dependem de publicação e ativação.
+Não há transferência ou uso de dinheiro real.
 
-### Verificação da adaptação hospedada
+### Histórico — verificação da adaptação hospedada anterior
 
 Seis testes novos, RED observado antes da adaptação do gate/configuração e GREEN
 depois. PostgreSQL **local descartável**: 300 aprovados, inclusive concorrência;
