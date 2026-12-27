@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from django.conf import settings
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -11,7 +13,7 @@ from rest_framework.response import Response
 
 from . import asaas_payments, bookings, paypal
 from .care_views import Conflict
-from .models import CareRelationship, Consultation, ConsultationEvent
+from .models import CareRelationship, Consultation, ConsultationCompletion, ConsultationEvent
 from .serializers import StrictInputSerializer
 
 
@@ -42,6 +44,29 @@ class OutcomeInput(ChangeInput):
     outcome = serializers.ChoiceField(
         choices=["completed", "patient_absent", "professional_absent"],
     )
+    actual_ended_at = serializers.CharField(required=False, max_length=40)
+
+    def validate_actual_ended_at(self, value):
+        try:
+            parsed = datetime.fromisoformat(value)
+            if timezone.is_naive(parsed):
+                raise ValueError
+        except ValueError:
+            raise serializers.ValidationError('Informe data e hora com fuso explícito.') from None
+        return parsed
+
+    def validate(self, attrs):
+        if attrs['outcome'] == 'completed' and 'actual_ended_at' not in attrs:
+            raise serializers.ValidationError({'actual_ended_at': 'Informe o término efetivo.'})
+        if attrs['outcome'] != 'completed' and 'actual_ended_at' in attrs:
+            raise serializers.ValidationError({'actual_ended_at': 'Ausência não é realização.'})
+        return attrs
+
+
+class CompletionOutput(serializers.ModelSerializer):
+    class Meta:
+        model = ConsultationCompletion
+        fields = ('ended_at', 'recorded_at')
 
 
 class EventOutput(serializers.ModelSerializer):
@@ -51,6 +76,7 @@ class EventOutput(serializers.ModelSerializer):
 
 
 class ConsultationOutput(serializers.ModelSerializer):
+    completion = CompletionOutput(read_only=True, allow_null=True)
     professional_name = serializers.CharField(source="professional.display_name")
     professional_id = serializers.IntegerField(source="professional.pk")
     patient_name = serializers.CharField(source="patient.full_name")
@@ -105,7 +131,7 @@ class ConsultationOutput(serializers.ModelSerializer):
                   "professional_cents", "currency", "policy_version", "policy_accepted_at",
                   "revision", "needs_review", "events", "paypal_checkout_started",
                   "patient_contact_allowed", "contact_opens_at", "asaas_checkout_started",
-                  "checkout_provider", "asaas_financial_status")
+                   "checkout_provider", "asaas_financial_status", "completion")
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -135,7 +161,7 @@ class ConsultationListView(generics.ListAPIView):
         return Consultation.objects.filter(scope).select_related(
             "direct_patient", "direct_professional",
             "relationship__patient", "relationship__professional", "paypalsandboxorder",
-            "asaassandboxpayment",
+            "asaassandboxpayment", "completion",
         ).prefetch_related("events")
 
     def post(self, request):
@@ -202,7 +228,8 @@ class ConsultationActionView(ConsultationListView):
             # Sem URL compartilhada/pública como substituto de autorização.
             raise IntegrationPending("Provedor de vídeo não configurado. Nenhuma sala criada.")
         if self.action == "outcome":
-            row = bookings.record_outcome(row, request.user, data["revision"], data["outcome"])
+            row = bookings.record_outcome(row, request.user, data["revision"], data["outcome"],
+                                          actual_ended_at=data.get('actual_ended_at'))
         else:
             row = bookings.change_consultation(
                 row, request.user, data["revision"], self.action, data.get("starts_at"),

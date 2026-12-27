@@ -62,9 +62,10 @@ Sem delegação, publicação, migração operacional ou troca de stack nesta fa
 
 ### 8. Fechamento, notas e repasses
 
-- Contexto: R$ 40 por consulta concluída; mensal no dia 5 mediante nota aprovada; calendário de competência ainda indefinido.
+- Contexto: R$ 40 por consulta concluída; corte dia 20 às 17h em Brasília, conclusão após corte no fechamento seguinte, nota antes das 00h do dia 21 e repasse no dia 5 seguinte mediante nota aprovada. Primeiro ciclo 01–20/01/2027 às 17h. Contrato/procedimento e decisões restantes em `docs/repasses.md`.
 - Trabalho: lançamentos históricos, extrato profissional, fechamento, aprovação fiscal, transferência e conciliação, sem split imediato; indicadores financeiros separados da clínica.
-- Dependência: 4–5 e regra de competência aprovada no marco 1. Saída: 21 consultas elegíveis resultam em R$ 840; repetição não duplica repasse; nota aprovada não marca pagamento sem confirmação.
+- Primeiro incremento local implementado: conclusão declarada auditável + lançamento único e período de referência (`patients/0014`). Não fecha períodos nem libera valores. Evidências e próximo incremento em `docs/repasses.md`.
+- Dependência: 4–5 e decisões restantes de corte, atribuição e exceções fiscais de `docs/repasses.md`. Saída: 21 consultas elegíveis resultam em R$ 840; repetição não duplica repasse; nota aprovada não marca pagamento sem confirmação.
 - Verificação: precisão monetária, nota rejeitada/atrasada, estorno, transferência incerta e concorrência. Retorno: pausar novas transferências e conciliar as pendentes; nunca apagar histórico liquidado.
 
 ### 9. Comunicação e operação administrativa

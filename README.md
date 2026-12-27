@@ -29,6 +29,16 @@ tratamento conservador de estornos implementados localmente; ativação/validaç
 webhook hospedado pendentes. Cadastro de chaves, financeiro, notas e uso com dinheiro
 real continuam pendentes. Veja [ativação e limites](docs/asaas.md).
 
+Calendário financeiro acordado: **corte dia 20 às 17h, em Brasília**, atendimentos
+concluídos depois entram no fechamento seguinte; nota até o dia 20 do fechamento e
+repasse previsto no dia 5 seguinte, mediante aprovação. Primeiro ciclo: 01–20/01/2027.
+[Regras e procedimento](docs/repasses.md) documentados; fechamento, notas e
+transferências automáticas ainda não implementados. Conclusão auditável e lançamento
+único de remuneração integrados localmente: término declarado pela profissional,
+autoria, registro separado e valor histórico. Lançamentos são provisórios ou de
+revisão, nunca saldo liberado. Requer migração `patients/0014` e frontend atualizado;
+sem publicação ou aplicação no banco hospedado nesta etapa.
+
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
 
 O [núcleo de reservas e consultas adultas](docs/consultations.md) permite escolher horário, reservar, cancelar e remarcar em desenvolvimento e homologação. A confirmação exige pagamento de teste pelo PayPal Sandbox ou Pix Asaas Sandbox quando configurado. Não há dinheiro real, reembolso efetivo ou videochamada integrada.

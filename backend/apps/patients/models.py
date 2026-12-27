@@ -367,3 +367,81 @@ class AsaasSandboxEvent(models.Model):
     event_id = models.CharField(max_length=128, unique=True)
     payment = models.ForeignKey(AsaasSandboxPayment, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ConsultationCompletion(models.Model):
+    """Declaração inicial auditável; sem edição pelo endpoint de desfecho."""
+
+    consultation = models.OneToOneField(
+        Consultation, on_delete=models.PROTECT, related_name='completion',
+    )
+    ended_at = models.DateTimeField(editable=False)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    consultation_revision = models.PositiveIntegerField(editable=False)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=models.Q(ended_at__lte=models.F('recorded_at')),
+            name='completion_not_in_future',
+        )]
+
+
+class RemunerationPeriod(models.Model):
+    """Referência do ciclo; fechamento operacional é incremento posterior."""
+
+    professional = models.ForeignKey('professionals.Professional', on_delete=models.PROTECT)
+    starts_at = models.DateTimeField(editable=False)
+    start_inclusive = models.BooleanField(default=False, editable=False)
+    ends_at = models.DateTimeField(editable=False)
+    invoice_deadline_at = models.DateTimeField(editable=False)
+    expected_payment_date = models.DateField(editable=False)
+    closed_at = models.DateTimeField(null=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['professional', 'ends_at'],
+                                    name='unique_professional_remuneration_period'),
+            models.CheckConstraint(
+                condition=(models.Q(ends_at__gt=models.F('starts_at'))
+                           & models.Q(invoice_deadline_at__gt=models.F('ends_at'))),
+                name='remuneration_period_valid_interval',
+            ),
+            models.CheckConstraint(condition=(models.Q(closed_at__isnull=True)
+                                              | models.Q(closed_at__gte=models.F('ends_at'))),
+                                   name='remuneration_period_not_closed_early'),
+        ]
+
+
+class RemunerationEntry(models.Model):
+    """Valor provisório preservado por conclusão; nunca equivale a repasse liberado."""
+
+    completion = models.OneToOneField(
+        ConsultationCompletion, on_delete=models.PROTECT, related_name='remuneration',
+    )
+    period = models.ForeignKey(RemunerationPeriod, on_delete=models.PROTECT, null=True)
+    amount_cents = models.PositiveIntegerField(editable=False)
+    currency = models.CharField(max_length=3, default='BRL', editable=False)
+    status = models.CharField(max_length=12, choices=[('pending', 'Provisório'),
+                                                     ('review', 'Revisão financeira')])
+    review_reason = models.CharField(max_length=24, blank=True, choices=[
+        ('', 'Sem pendência inicial'), ('late_recording', 'Registrado após fechamento'),
+        ('financial_alert', 'Alerta financeiro'), ('before_calendar', 'Anterior ao calendário'),
+    ])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(currency='BRL'),
+                                   name='remuneration_currency_brl'),
+            models.CheckConstraint(condition=(
+                models.Q(status='pending', review_reason='', period__isnull=False)
+                | models.Q(status='review', review_reason__in=[
+                    'late_recording', 'financial_alert', 'before_calendar',
+                ])
+            ), name='remuneration_valid_initial_state'),
+            models.CheckConstraint(condition=(
+                models.Q(review_reason='before_calendar', period__isnull=True)
+                | (~models.Q(review_reason='before_calendar') & models.Q(period__isnull=False))
+            ), name='remuneration_requires_matching_period'),
+        ]

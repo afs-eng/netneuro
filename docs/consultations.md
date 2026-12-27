@@ -39,6 +39,26 @@ isso não habilita reservas hospedadas. Pagamento usa apenas sandbox quando conf
   A trava do paciente também protege contra consultas simultâneas com profissionais
   diferentes. SQLite não valida esses locks.
 
+## Conclusão auditável — incremento local de 27/12/2026
+
+`POST /api/v1/me/consultations/{id}/outcome/` mantém `revision` e `outcome`.
+Para `completed`, exige também `actual_ended_at` em ISO com fuso explícito,
+posterior ao início e não futuro. O desfecho continua permitido somente após o
+fim agendado, pela profissional responsável ativa/aprovada. Faltas não aceitam
+esse campo e não geram remuneração automática. A UI solicita o horário em Brasília.
+
+Resposta adiciona `completion: {ended_at, recorded_at}` ou `null`. Autoria e revisão
+são persistidas no backend, sem expor dados clínicos ou extrato administrativo.
+Conclusão, evento e lançamento único são atômicos; repetição conflita sem duplicar.
+Correção auditada é etapa futura: não há sobrescrita pelo endpoint.
+
+Migração aditiva `patients/0014`, sem backfill. Publicação futura deve aplicar a
+migração antes de servir o backend e atualizar o frontend junto: cliente antigo
+sem término recebe 400 ao marcar realização. Um frontend novo com backend antigo
+também não conclui; recarregar após a atualização. Não reverter apagando registros
+financeiros já criados. Nenhuma migração remota foi executada. Contrato financeiro,
+revisão de registros tardios e limites em [repasses](repasses.md).
+
 ## Pagamento: adaptador PayPal Sandbox
 
 No novo incremento local Pix, novas cobranças exigem cliente individual vinculado

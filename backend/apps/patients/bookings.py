@@ -215,18 +215,42 @@ def change_consultation(consultation, user, revision, action, starts_at=None):
 
 
 @transaction.atomic
-def record_outcome(consultation, user, revision, outcome):
-    row, _, _, _ = lock_consultation(consultation)
+def record_outcome(consultation, user, revision, outcome, *, actual_ended_at=None):
+    from rest_framework.exceptions import PermissionDenied
+
+    from .models import ConsultationCompletion
+    from .remuneration import record_entry
+
+    row, _, profile, _ = lock_consultation(consultation)
+    if (user.role != 'professional' or not user.is_active
+            or profile.user_id != user.pk or not eligible(profile)):
+        raise PermissionDenied('Somente a profissional ativa responsável registra o desfecho.')
     if row.revision != revision or row.status != "confirmed":
         raise Conflict("A consulta mudou ou já possui desfecho.")
-    if timezone.now() < row.ends_at:
+    now = timezone.now()
+    if now < row.ends_at:
         raise Conflict("Registre o desfecho somente após o horário final da consulta.")
+    if outcome not in ('completed', 'patient_absent', 'professional_absent'):
+        raise ValidationError('Desfecho inválido.')
+    if outcome == 'completed':
+        if (not isinstance(actual_ended_at, datetime) or timezone.is_naive(actual_ended_at)
+                or not row.starts_at < actual_ended_at <= now):
+            raise ValidationError({'actual_ended_at': 'Informe término posterior ao início, '
+                                   'não futuro, com fuso horário.'})
+    elif actual_ended_at is not None:
+        raise ValidationError({'actual_ended_at': 'Ausência não possui término declarado.'})
     row.status = outcome
     row.needs_review = row.needs_review or outcome != "completed"
     if outcome == "professional_absent":
         row.payment_status = "refund_requested"
     row.revision += 1
     row.save()
+    if outcome == 'completed':
+        completion = ConsultationCompletion.objects.create(
+            consultation=row, ended_at=actual_ended_at, recorded_by=user,
+            consultation_revision=row.revision,
+        )
+        record_entry(completion, row, profile)
     event(row, outcome, user)
     return row
 

@@ -7,6 +7,7 @@ import { AsaasPixCheckout } from '@/components/asaas-pix-checkout'
 import { Button } from '@/components/ui/button'
 import { requestSession, responseError } from '@/lib/session-api'
 import { addDays, brasiliaDate } from '@/lib/public-calendar'
+import { brasiliaDateTimeInput, completionDate, completionTimeToIso } from '@/lib/completion-time'
 import { isPublicAvailability, type PublicAvailability } from '@/lib/public-professionals'
 import { consultationDate, consultationEvents, consultationStatuses, paymentStatuses, type BookingSelection, type Consultation, type ConsultationPage } from '@/lib/consultations'
 
@@ -103,7 +104,11 @@ export function ConsultationsWorkspace({ audience, selection }: {
           <h3 className="break-words font-semibold">{audience === 'patient' ? row.professional_name : row.patient_name}</h3>
           <p><time dateTime={row.starts_at}>{consultationDate(row.starts_at)}</time> · Brasília</p>
           <p className="font-semibold">{consultationStatuses[expired ? 'expired' : row.status]}</p>
-          <p className="text-sm">{paymentStatuses[row.payment_status]}</p>
+           <p className="text-sm">{paymentStatuses[row.payment_status]}</p>
+           {row.completion && <dl className="space-y-1 text-sm">
+             <div><dt className="inline font-medium">Término declarado: </dt><dd className="inline">{completionDate(row.completion.ended_at)} · Brasília</dd></div>
+             <div><dt className="inline font-medium">Registro da realização: </dt><dd className="inline">{completionDate(row.completion.recorded_at)} · Brasília</dd></div>
+           </dl>}
           {row.asaas_financial_status === 'refunded'
             ? <p role="status" className="text-sm">Estorno confirmado no Asaas Sandbox. Histórico preservado; a situação da consulta requer análise administrativa. Não pague novamente.</p>
             : row.needs_review && <p role="status" className="text-sm">Requer análise administrativa. Não representa reembolso concluído ou decisão sobre falta.</p>}
@@ -127,12 +132,29 @@ export function ConsultationsWorkspace({ audience, selection }: {
             <div className="flex flex-wrap gap-2">{[['completed', 'Atendimento realizado'], ['patient_absent', 'Paciente ausente'], ['professional_absent', 'Profissional ausente']].map(([outcome, label]) => <Button key={outcome} variant="outline" onClick={() => { setEditing(null); setConfirm({ row, outcome }) }}>{label}</Button>)}</div>
           </fieldset>}
           {confirm?.row.id === row.id && <form className="space-y-3 rounded-lg bg-secondary p-4" onSubmit={event => {
-            event.preventDefault()
-            void mutate(`/api/v1/me/consultations/${row.id}/${confirm.outcome ? 'outcome' : 'cancel'}/`, {
-              revision: row.revision, ...(confirm.outcome ? { outcome: confirm.outcome } : {}),
-            })
-          }}>
-            <p className="text-sm">{confirm.outcome ? 'Confirme o desfecho verdadeiro. Ausência não é atendimento realizado; não gera prontuário nem repasse automático.' : 'Confirme o pedido. Cancelamento tardio do paciente mantém a consulta até análise. Quando aplicável, será registrado pedido de reembolso, não devolução concluída.'}</p>
+             event.preventDefault()
+             const payload: Record<string, string | number> = {
+               revision: row.revision, ...(confirm.outcome ? { outcome: confirm.outcome } : {}),
+             }
+             if (confirm.outcome === 'completed') {
+               try {
+                 payload.actual_ended_at = completionTimeToIso(String(new FormData(event.currentTarget).get('actual_ended_at') ?? ''))
+               } catch (cause) {
+                 setError(cause instanceof Error ? cause.message : 'Confira o término informado.')
+                 requestAnimationFrame(() => feedback.current?.focus())
+                 return
+               }
+             }
+             void mutate(`/api/v1/me/consultations/${row.id}/${confirm.outcome ? 'outcome' : 'cancel'}/`, payload)
+           }}>
+             <p className="text-sm">{confirm.outcome ? 'Confirme o desfecho verdadeiro. Ausência não é atendimento realizado; não gera prontuário nem repasse automático.' : 'Confirme o pedido. Cancelamento tardio do paciente mantém a consulta até análise. Quando aplicável, será registrado pedido de reembolso, não devolução concluída.'}</p>
+             {confirm.outcome === 'completed' && <div className="space-y-2">
+               <label className="block text-sm font-medium" htmlFor={`completion-${row.id}`}>Término efetivo do atendimento · Brasília</label>
+               <input id={`completion-${row.id}`} name="actual_ended_at" type="datetime-local" step="1" required disabled={busy}
+                 min={brasiliaDateTimeInput(row.starts_at)} max={now > 0 ? brasiliaDateTimeInput(new Date(now).toISOString()) : undefined}
+                 aria-describedby={`completion-help-${row.id}`} className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-white px-3 py-2 text-foreground" />
+               <p id={`completion-help-${row.id}`} className="text-sm">Informe quando o atendimento realmente terminou, no horário de Brasília, mesmo se seu dispositivo estiver em outro fuso. O registro terá sua autoria. O lançamento financeiro será provisório, não um repasse liberado.</p>
+             </div>}
             <div className="flex flex-wrap gap-2"><Button disabled={busy} type="submit">Confirmar operação</Button><Button variant="outline" disabled={busy} onClick={() => setConfirm(null)} type="button">Voltar sem confirmar</Button></div>
           </form>}
           {editing === row.id && <ReschedulePicker row={row} busy={busy} onCancel={() => setEditing(null)} onSelect={starts_at => void mutate(`/api/v1/me/consultations/${row.id}/reschedule/`, { revision: row.revision, starts_at })} />}

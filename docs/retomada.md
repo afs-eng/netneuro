@@ -4,6 +4,85 @@ Atualizado em 27/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Conclusão auditável e remuneração — incremento local implementado
+
+Usuário autorizou seguir em ordem recomendada e confirmou término declarado pela
+profissional + revisão financeira após período encerrado. Implementados
+`ConsultationCompletion`, `RemunerationPeriod` e `RemunerationEntry`, migração
+`patients/0014`, integração transacional ao desfecho e campo de término na interface.
+Uma conclusão gera um lançamento; valor histórico e ciclo pelo término preservados.
+Registro após encerramento mantém o período original em revisão; anterior a 2027
+fica em revisão sem período. Alertas financeiros também exigem revisão. Sem
+backfill, edição de conclusão, endpoint de fechamento, extrato, notas ou transferência.
+
+Verificação: 383 testes PostgreSQL aprovados; SQLite 362 aprovados/21 pulados;
+Ruff e migrações sem divergência; lint, typecheck e build aprovados; 45 testes
+frontend aprovados, incluindo 3 de conversão. Playwright local com dados fictícios: formulário
+obrigatório, foco no campo vazio, desktop 1440/celular 390 sem overflow, submissão
+persistida e horários distintos exibidos em Brasília. Sem cobertura percentual
+medida ou revisão independente. Evidências e limites em `docs/repasses.md`.
+
+Próximo incremento recomendado: fechamento persistido e extrato próprio, com
+revalidação dos alertas e a mesma ordem de locks; não liberar valores por inferência.
+Notas atrasadas/rejeitadas, dias não úteis e ajustes continuam pendentes. Nenhum
+acesso ao provedor/banco remoto, commit, push ou deploy. Histórico abaixo descreve
+etapas anteriores e não substitui este estado atual.
+
+### Cálculo do calendário de repasses — incremento local implementado
+
+Usuário reiterou Brasília para todos os prazos e autorizou próximos ajustes.
+Implementado `backend/apps/patients/payout_calendar.py`: cálculo puro por término
+explicitamente informado, corte às 17h do dia 20 (inclusivo), após corte no ciclo
+seguinte, nota antes das 00h do dia 21 (exclusivo), pagamento previsto no dia 5
+seguinte. Primeiro ciclo começa em 01/01/2027; datas anteriores e datetime sem fuso
+são rejeitados. Converte outros fusos para `America/Sao_Paulo`, sem depender do fuso
+do servidor. Não desloca data prevista por dia não útil nem autoriza transferência.
+
+13 testes em `test_payout_calendar.py`: RED por cálculo ausente, depois GREEN.
+Suíte completa: 368 testes, 348 aprovados/20 pulados em SQLite isolado. Ruff e
+verificação de migrações aprovados. Sem SQL/constraints/transações novas, sem
+PostgreSQL neste incremento. Critérios CAL-01–04 e evidências em `docs/repasses.md`.
+Sem cobertura percentual, interface, acesso remoto, commit/push/deploy.
+
+Ainda não integrado a consultas ou endpoints; não cria fechamento, lançamento,
+documento, agendador ou repasse. Antes de ligar aos dados, definir a fonte confiável
+do horário real de término e tratamento de registros tardios. Notas atrasadas/
+rejeitadas, dias não úteis e exceções financeiras continuam sem política fechada.
+O resultado do cálculo não é um extrato nem confirma elegibilidade financeira.
+Mudanças documentais anteriores preservadas; seções abaixo registram etapas anteriores.
+
+### Calendário e procedimento de repasses — decisão registrada
+
+Usuário refinou o ciclo inicialmente chamado 21–20: após as 17h do dia 20 anterior
+até as 17h do dia 20 do fechamento, incluindo o limite final; conclusão posterior
+ao corte entra no fechamento seguinte. Nota antes das 00h do dia 21 e repasse
+previsto no dia 5 seguinte, mediante aprovação. Primeiro
+ciclo: 01–20/01/2027 → nota até 20/01 → repasse em 05/02; seguinte:
+após 20/01 às 17h até 20/02 às 17h → nota até 20/02 → repasse em 05/03. Substitui o calendário anterior
+que usava mês-calendário completo com nota no mês seguinte.
+
+`docs/repasses.md` contém a regra, exemplos, procedimento operacional futuro,
+critérios de aceite e pendências. Alinhados AGENTS, README, arquitetura, contrato
+Asaas, plano e, após diagnóstico, a skill local `netneuro-payments`, que ainda
+tratava a relação entre período/nota/pagamento como indefinida. A skill agora aponta
+para `docs/repasses.md`, preservando as exceções não decididas. Sem implementar módulo,
+migrations, automação, envio de notas ou
+transferências; sem acesso remoto, commit/push/deploy. Usuário confirmou depois
+corte às 17h do dia 20 e envio da nota antes das 00h que iniciam o dia 21 (limite
+exclusivo), com horário de Brasília (`America/Sao_Paulo`) também confirmado.
+Destino dos atendimentos após o corte confirmado: fechamento seguinte, sem lacuna
+e sem bloquear horários na agenda. Antes de automatizar, definir fonte confiável
+do horário de término, registros tardios, notas atrasadas/rejeitadas,
+dias não úteis e exceções financeiras. Não inventar regras para fechar essas lacunas.
+Nesta etapa somente documentação; testes da aplicação não executados novamente.
+
+Atualização do aceite webhook relatada pelo operador antes desta decisão: entrega
+anterior retornou HTTP 200 e nova consulta foi confirmada automaticamente sem
+Verificar Pix. O JSON novo indica recebimento no Sandbox; HTTP da nova entrega
+não foi informado. São evidências fornecidas pelo operador, sem acesso remoto do
+agente; não comprovam Live, repasses, reembolso ou aceite integral de clientes.
+As seções seguintes preservam o histórico anterior a esses relatos.
+
 ### Correção local do webhook Asaas — ID de evento com `&`
 
 Após cadastrar webhook/token conforme orientação, operador apresentou logs Sandbox

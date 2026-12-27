@@ -677,9 +677,13 @@ e usam chave explicitamente sintética; a configuração de testes zera a chave 
   recebimento pela plataforma e repasse mensal no dia 5 mediante nota aprovada.
 - Nesta conversa, o usuário aceitou a proposta inicial de remuneração sem descontar
   taxas do provedor e de não remunerar automaticamente faltas/cancelamentos.
-- Calendário proposto aceito junto das demais regras iniciais: atendimentos de janeiro
-  → nota até 20 de fevereiro → pagamento em 5 de março. Registrar e validar o
-  contrato detalhado antes do módulo de fechamento, inclusive corte/fuso e exceções.
+- Calendário anterior substituído pela decisão explícita de 27/12/2026: ciclo de
+  após as 17h do dia 20 anterior até as 17h do dia 20 do fechamento, em Brasília;
+  concluídos após esse corte entram no fechamento seguinte → nota antes das 00h
+  do dia 21 → repasse
+  previsto no dia 5 do mês seguinte, mediante nota aprovada. Primeiro ciclo:
+  01–20/01/2027 → nota até 20/01 → pagamento em 05/02. Regras, procedimento e decisões
+  de corte/exceções em [fechamento e repasses](repasses.md). Não é mês-calendário completo.
 - Nota atrasada/rejeitada mantém repasse pendente. O próximo dia 5 após aprovação
   foi uma proposta posterior, ainda sem confirmação específica: não programar por suposição.
 - O usuário confirmou repasse automático por Pix, não baixa manual como substituto

@@ -103,9 +103,15 @@ Proposta: preparação → sessão → desfecho operacional; evolução em rascu
 
 Regras confirmadas: consulta R$ 100; remuneração R$ 40 por atendimento concluído; parcela da plataforma R$ 60 antes de taxas/impostos. Recebimento pela plataforma e repasse mensal no dia 5, mediante nota fiscal aprovada, solicitada até dia 20. Não substituir por split imediato.
 
+Ciclo financeiro confirmado em 27/12/2026: após as 17h do dia 20 anterior até as
+17h do dia 20 do fechamento, em Brasília; conclusão após o corte entra no seguinte,
+nota antes das 00h do dia 21 e repasse previsto no dia 5 seguinte. Primeiro ciclo de
+01–20/01/2027. Contrato e procedimento em [`repasses.md`](repasses.md); módulo ainda
+não implementado, com corte horário e exceções pendentes.
+
 Proposta de separação: cobrança pendente/paga/estornada; realização da consulta; remuneração pendente/elegível; fechamento; nota fiscal em análise/aprovada; transferência solicitada/confirmada/falha. Os estados exatos e regras de transição serão fechados no contrato do módulo.
 
-Preço e remuneração são históricos da consulta. Evento duplicado não cobra, confirma ou transfere duas vezes. Estorno posterior à liquidação exige lançamento compensatório auditável, não alteração silenciosa do histórico. Não executar calendário financeiro antes de decidir competências e atrasos fiscais.
+Preço e remuneração são históricos da consulta. Evento duplicado não cobra, confirma ou transfere duas vezes. Estorno posterior à liquidação exige lançamento compensatório auditável, não alteração silenciosa do histórico. Automatização depende das decisões de corte, atribuição ao ciclo e exceções fiscais em `repasses.md`.
 
 ## 6. Acesso e proteção — requisitos de implementação
 
@@ -142,7 +148,7 @@ Cada módulo deve expor contrato de entrada/saída, estados, erros, permissões 
 3. Quem agenda: paciente, profissional em nome do paciente, operação? Como o paciente aceita um agendamento criado por terceiro?
 4. Vínculo adulto nasce da solicitação aceita e é encerrado pela profissional, inclusive a pedido do paciente. A API permite pares com profissionais diferentes sem compartilhar histórico; política clínica de simultaneidade, reativação e transferência ainda requer definição.
 5. Prazo da reserva; cancelamento/remarcação; falta de paciente/profissional; reembolso; atrasos e disputas de conclusão.
-6. Relação entre mês atendido, competência da nota e pagamento no dia 5; nota atrasada/rejeitada; taxas e estornos.
+6. Corte mensal às 17h do dia 20, conclusão após corte no fechamento seguinte, nota antes das 00h do dia 21 e repasse no dia 5 seguinte, em Brasília, confirmados em `repasses.md`. Conclusão declarada auditável e lançamento único implementados localmente; registro após período encerrado fica em revisão no ciclo original. Fechamento, regularização, competência fiscal, nota atrasada/rejeitada, dias não úteis e ajustes/estornos continuam pendentes.
 7. Provedores e custos autorizados; política de contato, sala e contingência em indisponibilidade.
 8. Campos clínicos mínimos, responsabilidade por finalização/emissão, assinatura, guarda e entrega de documentos.
 

@@ -55,7 +55,7 @@ Use Playwright apenas com dados fictícios e serviços locais. Não conecte o na
 
 - Consulta: R$ 100; psicóloga: R$ 40 por atendimento concluído; plataforma: R$ 60 antes de taxas e impostos.
 - O recebimento é da plataforma e o repasse é mensal no dia 5, mediante nota fiscal aprovada; envio solicitado até dia 20.
-- A relação entre mês atendido, mês da nota e mês do pagamento ainda está indefinida. Pergunte antes de implementar esse calendário.
+- Ciclo financeiro: após as 17h do dia 20 anterior até as 17h do dia 20 do fechamento (inclusive); atendimentos concluídos após o corte entram no fechamento seguinte. Nota antes das 00h do dia 21 e repasse previsto no dia 5 seguinte, mediante aprovação, no horário de Brasília (`America/Sao_Paulo`). Primeiro ciclo: 01/01–20/01/2027 às 17h → nota até 20/01 → repasse em 05/02. Antes de implementar fechamento/notas/repasses, leia `docs/repasses.md`: término declarado pela profissional; registro após período encerrado preserva ciclo original em revisão. Regularização, notas atrasadas e dias não úteis ainda exigem decisão.
 - Provedores de pagamentos, WhatsApp e videochamada ainda não estão integrados. Não use split imediato como substituto do repasse mensal sem aprovação.
 
 ## Verificação antes de concluir

@@ -8,6 +8,7 @@ export type Consultation = {
   asaas_financial_status?: 'pending' | 'received' | 'review' | 'refunded' | null
   checkout_provider?: 'paypal-sandbox' | 'asaas-sandbox' | null
   patient_contact_allowed: boolean; contact_opens_at: string
+  completion?: { ended_at: string; recorded_at: string } | null
   status: 'reserved' | 'expired' | 'confirmed' | 'cancelled' | 'completed' | 'patient_absent' | 'professional_absent'
   payment_status: 'not_configured' | 'paid' | 'review' | 'refund_requested'
   events: { kind: string; starts_at: string; ends_at: string; revision: number; created_at: string }[]

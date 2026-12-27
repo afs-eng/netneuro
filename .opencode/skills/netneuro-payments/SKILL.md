@@ -10,7 +10,8 @@ description: Use ao modelar recebimentos Pix/cartão, webhooks, valores financei
 - Paciente paga R$ 100 por consulta; profissional recebe R$ 40 por atendimento concluído.
 - Os R$ 60 restantes são a parcela da plataforma antes de taxas e impostos, não lucro líquido garantido.
 - A plataforma recebe; o repasse à profissional é mensal no dia 5, condicionado à nota fiscal aprovada. Envio solicitado até o dia 20.
-- A competência, a relação entre mês atendido/nota/pagamento, taxas, faltas, cancelamentos, estornos e atrasos de documentação ainda precisam de decisão. Não invente essas regras.
+- Antes de modelar fechamento, notas ou repasses, leia `docs/repasses.md`: é a fonte do calendário com corte mensal no dia 20 às 17h em Brasília, do primeiro ciclo de 2027 e do procedimento. Atendimento concluído após o corte entra no fechamento seguinte. Não confundir ciclo financeiro com competência fiscal.
+- Término declarado pela profissional, com autoria e horário de registro separados. Registro após período encerrado fica em revisão no ciclo original. Regularização, notas atrasadas/rejeitadas, dias não úteis e exceções financeiras ainda exigem decisão explícita conforme esse contrato. Documentação de procedimentos não significa automação implementada nem autorização para movimentar dinheiro.
 - Não implemente split imediato como se fosse equivalente ao repasse mensal. Confirme suporte contratual e operacional do provedor antes de escolhê-lo.
 
 ## Implementação

@@ -185,6 +185,7 @@ class IntegratedJourneyTests(APITestCase):
         with patch('django.utils.timezone.now', return_value=row.ends_at + timedelta(seconds=1)):
             result = self.send(self.professional, f'{self.base}{row.pk}/outcome/', {
                 'revision': row.revision, 'outcome': 'completed',
+                'actual_ended_at': row.ends_at.isoformat(),
             })
         self.assertEqual(result.data['status'], 'completed')
         self.assertFalse(result.data['needs_review'])
