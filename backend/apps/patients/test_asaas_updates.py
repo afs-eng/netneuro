@@ -16,7 +16,7 @@ from .models import AsaasSandboxEvent, AsaasSandboxPayment, Consultation, Paymen
                    ASAAS_SANDBOX_WEBHOOK_TOKEN="synthetic-webhook-token-0123456789-abcd")
 @patch('apps.patients.asaas_payments.AsaasSandboxClient')
 class AsaasUpdateTests(APITestCase):
-    setUp = test_bookings.BookingTests.setUp
+    setUp = test_asaas_payments.AsaasPaymentTests.setUp
     reserve = test_bookings.BookingTests.reserve
     payment = test_asaas_payments.AsaasPaymentTests.payment
     start_checkout = test_asaas_payments.AsaasPaymentTests.start_checkout

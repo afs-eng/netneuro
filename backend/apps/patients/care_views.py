@@ -117,6 +117,8 @@ class AdultProfileView(APIView):
                         raise Conflict("Solicite a atualização do nome da conta ao suporte.")
                     profile = Patient.objects.create(account=user, full_name=name,
                                                      **serializer.validated_data)
+                from .asaas_customers import schedule_registration
+                schedule_registration(profile, serializer.billing_cpf)
         except IntegrityError:
             raise Conflict("Não foi possível concluir o cadastro. Confira seus dados.") from None
         return Response(AdultOutput(profile).data)

@@ -20,7 +20,7 @@ export function PatientFields({ needsBirth = true }: { needsBirth?: boolean }) {
   const today = brasiliaDate()
   const age = Number(today.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(today.slice(5) < birth.slice(5))
   return <div className="space-y-3">
-    <p className="text-sm text-muted-foreground">Teste com dados fictícios. Usamos o CPF para evitar duplicidades e o telefone para contato.</p>
+    <p className="text-sm text-muted-foreground">Teste com dados fictícios. Usamos o CPF para evitar duplicidades e o telefone para contato. Com o Pix Sandbox ativo, nome e CPF também são enviados ao Asaas para criar seu cadastro individual de pagamento.</p>
     <div className="grid gap-4 text-sm font-medium sm:grid-cols-2">
       <label>CPF<input name="cpf" className={field} inputMode="numeric" autoComplete="off" required
         placeholder="000.000.000-00" minLength={14} onChange={e => { e.target.value = formatCpf(e.target.value) }} /></label>

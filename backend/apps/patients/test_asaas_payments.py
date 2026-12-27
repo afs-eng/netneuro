@@ -14,6 +14,7 @@ from rest_framework.test import APIClient, APITestCase
 from . import test_bookings
 from .asaas import AsaasUnavailable
 from .models import (
+    AsaasSandboxCustomer,
     AsaasSandboxEvent,
     AsaasSandboxPayment,
     Consultation,
@@ -27,7 +28,10 @@ from .models import (
                    ASAAS_SANDBOX_CUSTOMER_ID="cus_synthetic")
 @patch("apps.patients.asaas_payments.AsaasSandboxClient")
 class AsaasPaymentTests(APITestCase):
-    setUp = test_bookings.BookingTests.setUp
+    def setUp(self):
+        test_bookings.BookingTests.setUp(self)
+        AsaasSandboxCustomer.objects.create(patient=self.patient, customer_id='cus_synthetic',
+                                           status='ready')
     reserve = test_bookings.BookingTests.reserve
 
     def payment(self, row, **extra):
@@ -196,7 +200,7 @@ class AsaasPaymentTests(APITestCase):
 
     def test_config_missing_or_disabled_and_hosted_environment_never_calls_provider(self, client):
         row = Consultation.objects.get(pk=self.reserve().data["id"])
-        for config in ({"ASAAS_SANDBOX_ENABLED": False}, {"ASAAS_SANDBOX_CUSTOMER_ID": ""},
+        for config in ({"ASAAS_SANDBOX_ENABLED": False},
                        {"DEBUG": False}, {"ASAAS_SANDBOX_API_KEY": "$aact_prod_synthetic"}):
             with self.subTest(config=list(config)), override_settings(**config):
                 self.assertEqual(self.client.post(f"{self.url}{row.pk}/asaas-checkout/", {})
@@ -220,10 +224,36 @@ class AsaasPaymentTests(APITestCase):
         self.assertEqual(client.create_pix_payment.call_count, 1)
         self.assertEqual(AsaasSandboxPayment.objects.get().customer_id, "cus_synthetic")
 
+    def test_new_charge_requires_individual_customer_never_uses_shared_config(self, mock):
+        AsaasSandboxCustomer.objects.all().delete()
+        row = Consultation.objects.get(pk=self.reserve().data['id'])
+        response = self.client.post(f'{self.url}{row.pk}/asaas-checkout/', {})
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('Meus dados', str(response.data))
+        mock.assert_not_called()
+        self.assertFalse(AsaasSandboxPayment.objects.exists())
+
+    def test_legacy_charge_remains_verifiable_without_individual_link(self, mock):
+        row, client, _ = self.start_checkout(mock)
+        AsaasSandboxCustomer.objects.all().delete()
+        client.get_payment.return_value = self.payment(row, status='RECEIVED')
+        self.assertEqual(self.client.post(f'{self.url}{row.pk}/asaas-verify-payment/', {})
+                         .status_code, 200)
+
+    def test_individual_link_is_used_instead_of_shared_customer(self, mock):
+        AsaasSandboxCustomer.objects.filter(patient=self.patient).update(customer_id='cus_own')
+        row = Consultation.objects.get(pk=self.reserve().data['id'])
+        client = mock.return_value
+        client.create_pix_payment.return_value = self.payment(row, customer='cus_own')
+        client.get_payment.return_value = self.payment(row, customer='cus_own')
+        client.get_pix_qr_code.return_value = {'payload': 'SYNTHETIC'}
+        self.assertEqual(self.client.post(f'{self.url}{row.pk}/asaas-checkout/', {}).status_code,
+                         200)
+        self.assertEqual(client.create_pix_payment.call_args.kwargs['customer_id'], 'cus_own')
+
     def test_list_advertises_pix_only_when_locally_configured(self, client):
         self.assertTrue(self.client.get(self.url).data["asaas_pix_available"])
-        for config in ({"DEBUG": False}, {"ASAAS_SANDBOX_ENABLED": False},
-                       {"ASAAS_SANDBOX_CUSTOMER_ID": ""}):
+        for config in ({"DEBUG": False}, {"ASAAS_SANDBOX_ENABLED": False}):
             with self.subTest(config=list(config)), override_settings(**config):
                 self.assertFalse(self.client.get(self.url).data["asaas_pix_available"])
         client.assert_not_called()
@@ -234,7 +264,7 @@ class AsaasPaymentTests(APITestCase):
                    ASAAS_SANDBOX_CUSTOMER_ID="cus_synthetic")
 class AsaasConcurrencyTests(TransactionTestCase):
     client_class = APIClient
-    setUp = test_bookings.BookingTests.setUp
+    setUp = AsaasPaymentTests.setUp
     reserve = test_bookings.BookingTests.reserve
     payment = AsaasPaymentTests.payment
 
@@ -366,7 +396,7 @@ class AsaasHostedPaymentTests(APITestCase):
     start_checkout = AsaasPaymentTests.start_checkout
 
     def setUp(self):
-        test_bookings.BookingTests.setUp(self)
+        AsaasPaymentTests.setUp(self)
         self.client.defaults['HTTP_X_FORWARDED_PROTO'] = 'https'
 
     def test_hosted_checkout_and_verification_are_idempotent_without_debug(self, mock):

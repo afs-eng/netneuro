@@ -21,6 +21,10 @@ def age_at(birth, today):
     return today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
 
 
+def cpf_digest(digits):
+    return salted_hmac('netneuro.patient.cpf', digits, algorithm='sha256').hexdigest()
+
+
 def normalize_phone(value):
     digits = re.sub(r"[ ()-]", "", value).removeprefix("+55")
     if not re.fullmatch(r"[1-9][1-9](?:9[0-9]{8}|[2-5][0-9]{7})", digits):
@@ -44,7 +48,10 @@ class PatientContactInput(StrictInputSerializer):
             total = sum(int(d) * (size + 1 - i) for i, d in enumerate(digits[:size]))
             if len(set(digits)) == 1 or (total * 10 % 11) % 10 != int(digits[size]):
                 raise serializers.ValidationError("Confira os dígitos do CPF.")
-        return salted_hmac("netneuro.patient.cpf", digits, algorithm="sha256").hexdigest()
+        # Transitório: somente para o callback pós-commit. Não vai para validated_data,
+        # modelos, respostas, cache ou fila. Cadastros antigos conservam apenas o digest.
+        self.billing_cpf = digits
+        return cpf_digest(digits)
 
     validate_phone = staticmethod(normalize_phone)
 

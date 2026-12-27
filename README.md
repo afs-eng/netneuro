@@ -17,7 +17,10 @@ executará migrações. Este modo amplia a restrição histórica de reservas so
 Asaas foi escolhido para o futuro recebimento e repasse mensal via Pix. O
 [incremento atual](docs/asaas.md) permite cobrança Pix de teste e verificação pelo
 backend no sandbox local ou em homologação hospedada explícita, desativado por
-padrão e com cliente fictício configurado. No Render, manter `DJANGO_DEBUG=false`.
+padrão. O novo incremento local cria cliente individual usando o CPF recebido no
+cadastro e reutiliza seu vínculo nas cobranças, sem guardar CPF em claro; contas
+antigas regularizam em **Meus dados**. Requer `patients/0013_asaassandboxcustomer`,
+ainda não publicada/aplicada ao banco hospedado. No Render, manter `DJANGO_DEBUG=false`.
 Preserva PayPal; não envia repasses. Webhook autenticado, conciliação por comando e
 tratamento conservador de estornos implementados localmente; ativação/validação do
 webhook hospedado pendentes. Cadastro de chaves, financeiro, notas e uso com dinheiro
@@ -114,7 +117,8 @@ Rastreabilidade Pix implementada localmente: última verificação, origem e con
 de tentativas; criação incerta e falhas técnicas aparecem na fila de gestão.
 O comando de conciliação distingue pagamentos aguardando, recebidos, em análise,
 estornados e falhas, com retomada por `--retry-failures`. Requer migração
-`patients/0012_asaas_verification_tracking`, ainda não aplicada a bancos persistentes.
+`patients/0012_asaas_verification_tracking`; o operador confirmou sua aplicação
+no Render pelo log do deploy. O agente não acessou o banco remoto.
 Não instala agendamento, resolve alertas ou valida o webhook hospedado.
 [Uso, testes e limites](docs/asaas.md#rastreabilidade-e-retomada-da-conciliação--26122026).
 

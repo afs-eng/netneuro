@@ -116,15 +116,15 @@ class CsrfSettingsTests(SimpleTestCase):
         self.assertEqual(config['PAYPAL_SANDBOX_CLIENT_ID'], 'synthetic-id')
         for field, value in (("ASAAS_SANDBOX_API_KEY", ""),
                              ("ASAAS_SANDBOX_API_KEY", "$aact_prod_sensitive"),
-                             ("ASAAS_SANDBOX_API_KEY", "$aact_hmlg_invalid key"),
-                             ("ASAAS_SANDBOX_CUSTOMER_ID", ""),
-                             ("ASAAS_SANDBOX_CUSTOMER_ID", "cus_invalid/other"),
-                             ("ASAAS_SANDBOX_CUSTOMER_ID", "not_a_customer")):
+                             ("ASAAS_SANDBOX_API_KEY", "$aact_hmlg_invalid key")):
             with self.subTest(field=field, length=len(value)):
                 with self.assertRaises(ImproperlyConfigured) as caught:
                     self.load_settings(False, extra={**environment, field: value})
                 self.assertNotIn('sensitive', str(caught.exception))
                 self.assertNotIn(value or 'never-print-secret', str(caught.exception))
+        # O cliente compartilhado legado não é mais pré-requisito nem destino de novas cobranças.
+        config = self.load_settings(False, extra={**environment, 'ASAAS_SANDBOX_CUSTOMER_ID': ''})
+        self.assertTrue(config['ASAAS_SANDBOX_ENABLED'])
 
     def test_incomplete_or_insecure_hosted_sandbox_fails_without_exposing_values(self):
         for field, value in (

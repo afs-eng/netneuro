@@ -4,6 +4,69 @@ Atualizado em 26/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Cliente individual Asaas — implementação local aprovada
+
+Usuário autorizou aproveitar o CPF informado no cadastro, sem pedir novamente no
+fluxo normal. Implementado callback pós-commit do autocadastro adulto e da conclusão
+do perfil, com dados mínimos enviados exclusivamente ao Sandbox e vínculo por
+paciente em `AsaasSandboxCustomer`. CPF original permanece apenas em memória da
+requisição; digest anterior e regras de cadastro preservados. Timeout/concorrência
+não autorizam recriar cliente: recuperação por referência opaca, com conferência
+do CPF, referência e ID retornados. Conta criada não se perde por falha do PSP.
+
+Novas cobranças exigem vínculo individual; configuração de cliente compartilhado
+virou legado opcional, sem fallback. Cobranças antigas preservam IDs e seguem
+verificáveis/conciliáveis, mesmo sem vínculo individual. Sem alteração de PayPal,
+webhook, expiração, preço, repasses ou autorização clínica. Nenhum backfill nem
+associação automática a cliente criado manualmente no provedor.
+
+Em `/conta/dados`, seção **Cadastro para Pix · Sandbox** permite ao próprio titular
+regularizar conta antiga completa com o mesmo CPF (não editar CPF), ou recuperar
+tentativa incerta sem reenviar documento. Apenas ter `has_cpf` não cria o vínculo:
+o digest não fornece o CPF para envio. Sem CPF, completar o autocadastro existente.
+Se a criação falhar antes do envio ou for recusada, poderá haver regularização
+excepcional; não há documento persistido para retry automático. Intento incerto
+sem correspondência requer suporte, não apagamento/recriação. Nome alterado depois
+do vínculo ainda não é sincronizado automaticamente com o PSP.
+
+Migração aditiva `patients/0013_asaassandboxcustomer` gerada pelo Django e exercitada
+somente em bancos descartáveis. Contrato, critérios CI-01 a CI-06, limitações e
+roteiro de implantação/aceite em `docs/asaas.md`. Esta entrega não foi publicada,
+não habilita Live e não comprova prontidão para produção. Sem acesso ao Render,
+segredos, pacientes existentes ou Asaas. Sem commit/push/deploy/subagentes.
+
+Contexto remoto fornecido pelo operador na conversa: push de `2def129`, deploy
+Render ativo e log `Applying patients.0012_asaas_verification_tracking... OK`.
+Simulação de pagamento resultou em consulta confirmada segundo o operador; não
+ficou comprovado se houve uso de Verificar Pix. Backup automático foi mencionado,
+mas existência/atualidade e restauração testada não foram conferidas pelo agente.
+As seções históricas abaixo descrevem o estado antes desses relatos.
+
+Verificação final: **350 testes aprovados no PostgreSQL 17 local descartável**,
+incluindo concorrência e constraints. SQLite: 350 encontrados, 330 aprovados e
+20 pulados (não prova locks). Passaram Ruff, checagem de migrações,
+`npm run lint`, `npm run typecheck`, `npm run build`, os **42 testes frontend**
+(`node --test frontend/tests/*.test.mjs`) e `git diff --check`.
+Comandos backend: `uv run ruff check .`,
+`uv run python manage.py test --settings=config.test_settings` e
+`uv run python manage.py makemigrations --check --dry-run --settings=config.test_settings`.
+A suíte PostgreSQL usou settings temporárias isoladas em `/tmp/opencode/`,
+importando os defaults de teste, sem `.env`, credenciais reais ou destino remoto.
+Banco novo em container já disponível, exposto somente em loopback e encerrado
+após os testes; nenhum serviço habitual foi usado para as migrações.
+
+QA Playwright local com API fictícia: desktop 1440×900 e celular 390×844;
+regularização, CPF divergente, limpeza do campo, retorno de foco, confirmação,
+timeout simulado, recuperação sem CPF, modo desativado e recarga com vínculo pronto.
+Sem overflow horizontal; cenário normal final sem erros de console. É exploração
+com fixture descartável, não E2E versionado contra o provedor. Navegador e serviços
+próprios de QA encerrados. Autorrevisão, não revisão independente; cobertura
+percentual não medida. Nenhuma chamada Asaas foi feita.
+
+Próximo incremento não é liberar dinheiro real: revisar esta entrega, obter
+autorização específica de publicação e comprovar no Sandbox o cliente individual
+novo, reutilização e regularização de conta antiga.
+
 ### Pix — rastreabilidade, retomada de falhas e gestão (26/12/2026)
 
 Após a verificação abaixo, usuário autorizou somente commit local desta entrega.

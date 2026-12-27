@@ -13,7 +13,126 @@ Webhook autenticado e conciliação por comando implementados, ainda sem valida�
 externa do webhook. Não há cadastro de chaves Pix, extrato profissional, aprovação
 fiscal, agendador de repasses ou transferência integrada ao produto.
 
+## Cliente individual por paciente — incremento local
+
+Usuário autorizou o cadastro individual aproveitando o CPF informado no cadastro
+da NetNeuro, sem pedi-lo novamente no fluxo normal. **Implementado localmente,
+somente Sandbox; não habilita dinheiro real.** Migração aditiva
+`patients/0013_asaassandboxcustomer`, gerada pelo Django, sem backfill, alterações
+em pacientes ou atualização de cobranças antigas. Não aplicada ao banco persistente.
+
+### Contrato e proteção dos dados
+
+- No autocadastro adulto completo e na conclusão de um cadastro incompleto,
+  `PatientContactInput` valida o CPF, conserva seu digest como antes e mantém os
+  dígitos apenas em memória pelo tempo da requisição. Após o commit da conta/perfil,
+  um callback tenta vincular o cliente ao Sandbox, sem manter locks durante a rede.
+  Rollback/duplicidade do cadastro local não envia cliente ao provedor.
+- Saída para `POST /v3/customers`: somente `name`, `cpfCnpj`, referência UUID aleatória
+  e `notificationDisabled=true`. Não envia e-mail, telefone, data de nascimento,
+  profissional, diagnóstico, observações ou dados clínicos. A tela de cadastro
+  informa essa finalidade e exige dados fictícios neste ambiente.
+- `AsaasSandboxCustomer` associa um paciente a uma referência e, após validação,
+  a um `cus_...` único. A tabela é exclusiva de Sandbox: não será reutilizada em
+  Live. Não persiste CPF em claro, corpos de resposta ou mensagens do provedor.
+  A resposta deve corresponder à referência e ao digest do CPF do próprio paciente,
+  com ID de cliente válido e sem exclusão. Não escolhe cliente por nome.
+- Consulta prévia e recuperação usam `GET /v3/customers?externalReference=...&limit=2`.
+  CPF não vai na URL. Exige resultado único e completo (`hasMore=false`), nunca
+  escolhe o primeiro de vários resultados nem adota automaticamente cliente manual.
+  A referência não é uma chave de idempotência garantida pelo Asaas; a proteção
+  depende também da intenção durável e do lock local.
+- Estados: `new`, `creating`, `uncertain`, `rejected`, `ready`. Antes de enviar POST,
+  grava `creating` sob lock. Depois de timeout, interrupção ou resposta divergente,
+  repetições fazem somente GET. Lista vazia não autoriza reenviar um POST incerto.
+  Somente `new` ou rejeição estruturada explícita podem iniciar criação após
+  confirmar busca vazia e possuir o CPF validado na requisição corrente.
+- A conta local permanece criada se o PSP falhar; o callback registra somente uma
+  categoria técnica sanitizada. Não há CPF em Celery, cache ou armazenamento do
+  navegador e não há retry automático com documento persistido. Se falhar antes
+  de enviar ou for recusado, a regularização excepcional pode exigir o mesmo CPF
+  uma vez. Se a tentativa ficar incerta e nenhuma correspondência aparecer, requer
+  análise do suporte; não há botão para apagar intenção e criar outra às cegas.
+- Não sincroniza alterações posteriores de nome/documento com o provedor, não
+  permite editar CPF já cadastrado e não comprova identidade/titularidade real.
+
+### Contas antigas e cobrança
+
+`GET/POST /api/v1/me/payments/asaas/sandbox/customer/` é exclusivo do próprio paciente
+ativo, sem aceitar IDs de paciente, cliente ou ambiente pelo navegador. GET é
+somente leitura local, não chama o Asaas; retorna `environment`, `enabled` e
+`status` (incluindo `missing` se não há intenção). POST exige sessão/CSRF, aplica o
+limite `profile_edit` existente e aceita apenas `{}` para recuperar ou `{"cpf": ...}`
+para regularizar. Não devolve documento, referência ou ID externo; respostas sem cache.
+Administração, profissional e responsável não ganham acesso em nome de terceiros.
+
+Em `/conta/dados`, **Cadastro para Pix · Sandbox** mostra o estado. Para contas
+antigas completas, informar o mesmo CPF uma vez cria o vínculo; o hash antigo
+sozinho não permite transmitir o documento. Contas sem CPF primeiro concluem o
+autocadastro já existente. Informar um CPF diferente não substitui o anterior.
+Resultado incerto oferece **Verificar vínculo Pix**, sem campo CPF. Vínculo pronto
+não volta a pedir CPF e permanece após recarga. O campo é limpo após envio,
+inclusive em erro, e o foco vai para o resultado. Sem modo Sandbox, não há envio.
+
+Novas intenções Pix exigem vínculo individual `ready`. Não fazem fallback para
+`ASAAS_SANDBOX_CUSTOMER_ID`, que virou configuração legada opcional e não controla
+mais a disponibilidade geral. Intenções/cobranças já existentes preservam seu
+`customer_id`: podem continuar sendo preparadas, verificadas e conciliadas mesmo
+sem vínculo individual, sem reescrever histórico ou emitir outra cobrança.
+PayPal, preço, reserva, webhook, estorno/análise e repasse mensal não foram alterados.
+
+### Critérios de aceite
+
+| Critério | Dado / Quando / Então | Verificação |
+| --- | --- | --- |
+| CI-01 | Cadastro adulto válido / commit / usa CPF original para criar cliente sem nova pergunta | Teste de cadastro e callback pós-commit |
+| CI-02 | Dois pacientes, inclusive homônimos / vincular / IDs e referências distintos | Teste de isolamento e constraints |
+| CI-03 | Duas solicitações ou timeout / repetir / no máximo um POST incerto, recuperação por GET único | Concorrência PostgreSQL e testes de recuperação |
+| CI-04 | CPF divergente, ambiente Live, outro ator ou sem CSRF / solicitar / bloqueia sem rede | Testes negativos da API/transporte |
+| CI-05 | Conta antiga completa / regularizar próprio CPF / reaproveita vínculo; cobrança antiga preservada | API, checkout e QA desktop/celular |
+| CI-06 | Falha do PSP ou rollback local / registrar / conta não se perde; rollback não envia | Testes de falha e transação |
+
+### Implantação e aceite ainda pendentes
+
+1. Revisar diff e obter autorização específica para commit/push/deploy/migração.
+   Confirmar backup e recuperação antes do push que dispara migração no Render.
+2. Coordenar os processos de cadastro/checkout: não manter escritores antigos
+   criando cobranças com cliente compartilhado durante a ativação. Migração somente
+   cria tabela nova; não altera CPFs nem cobranças existentes. Reverter aplicação
+   ao código antigo faria novas cobranças voltarem ao cliente compartilhado; isso
+   exige decisão operacional, não rollback automático do banco ou exclusão da tabela.
+3. Manter chave Sandbox, DEBUG falso, homologação/HTTPS/CSRF e bloqueio clínico
+   anteriores. A chave precisa de permissões para ler/criar clientes além das
+   permissões já usadas em cobranças. Não trocar conta Sandbox nem reutilizar seus
+   IDs em produção. Nenhum valor de configuração foi lido ou alterado pelo agente.
+4. Em conta nova fictícia, confirmar o cliente com o nome informado, gerar duas
+   cobranças em reservas elegíveis distintas e comprovar o mesmo `cus_...` no painel
+   privado. Não fornecer CPF, chave ou corpo de resposta no chat. Testar também conta
+   antiga regularizada e confirmar pagamento por webhook sem **Verificar Pix**.
+5. Não enviar pacientes reais ao Sandbox. Produção ainda exige desenho de Live
+   separado, revisão de privacidade/retenção, segurança operacional, recuperação,
+   observabilidade e regras financeiras pendentes; não basta trocar a chave.
+
+Referências técnicas: [cadastro](https://docs.asaas.com/docs/criando-um-cliente),
+[listagem](https://docs.asaas.com/reference/listar-clientes),
+[notificações](https://docs.asaas.com/docs/notificacoes).
+
+### Evidências locais
+
+Testes escritos antes da implementação falharam por ausência do modelo de vínculo
+e do parser frontend. Suítes finais e QA registrados em `docs/retomada.md`.
+Transporte simulado, dados sintéticos e PostgreSQL descartável local; nenhum envio
+ao Asaas, acesso ao banco remoto ou consulta de pacientes existentes. Revisão pelo
+mesmo agente, não revisão independente. Não foi medida cobertura percentual.
+
 ## Rastreabilidade e retomada da conciliação — 26/12/2026
+
+**Atualização relatada pelo operador após esta entrega:** o push de `2def129`
+disparou deploy no Render e o log compartilhado confirmou
+`Applying patients.0012_asaas_verification_tracking... OK`. O operador também
+relatou uma consulta confirmada após simulação Sandbox; não ficou comprovado se
+esse caso ocorreu sem verificação manual. As evidências históricas abaixo refletem
+o momento da entrega local, não o estado atual da hospedagem.
 
 **Implementação local, sem publicação ou acesso ao provedor.** Migração aditiva
 `patients/0012_asaas_verification_tracking` gerada pelo Django e aplicada somente

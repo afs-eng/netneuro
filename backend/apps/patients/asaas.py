@@ -79,10 +79,11 @@ class AsaasSandboxClient:
         readable = re.fullmatch(
             r"/v3/(finance/balance|transfers/[A-Za-z0-9_-]{1,128}"
             r"|payments/[A-Za-z0-9_-]{1,128}(/pixQrCode)?"
-            r"|payments\?externalReference=[A-Za-z0-9_-]{1,128}&limit=2)", path,
+            r"|(payments|customers)\?externalReference=[A-Za-z0-9_-]{1,128}&limit=2)", path,
         )
         if not ((method == "GET" and readable and body is None)
-                or (method == "POST" and path == "/v3/payments" and isinstance(body, bytes))):
+                or (method == "POST" and path in ("/v3/payments", "/v3/customers")
+                    and isinstance(body, bytes))):
             raise unavailable("request", "invalid_resource")
         connection = HTTPSConnection("api-sandbox.asaas.com", timeout=12)
         try:
@@ -145,6 +146,22 @@ class AsaasSandboxClient:
             raise unavailable("request", "invalid_resource")
         query = urlencode({"externalReference": reference, "limit": 2})
         return self._send("GET", "/v3/payments?" + query, "find_payments")
+
+    def find_customers(self, reference):
+        if not isinstance(reference, str) or not IDENTIFIER.fullmatch(reference):
+            raise unavailable('request', 'invalid_resource')
+        query = urlencode({'externalReference': reference, 'limit': 2})
+        return self._send('GET', '/v3/customers?' + query, 'find_customers')
+
+    def create_customer(self, *, name, cpf, reference):
+        if (not isinstance(name, str) or not 1 <= len(name) <= 150
+                or not isinstance(cpf, str) or not re.fullmatch(r'[0-9]{11}', cpf)
+                or not isinstance(reference, str) or not IDENTIFIER.fullmatch(reference)):
+            raise unavailable('request', 'invalid_resource')
+        # Sem telefone/e-mail, dados clínicos ou identificação da profissional.
+        body = json.dumps({'name': name, 'cpfCnpj': cpf, 'externalReference': reference,
+                           'notificationDisabled': True}).encode()
+        return self._send('POST', '/v3/customers', 'create_customer', body=body)
 
     def create_pix_payment(self, *, customer_id, reference, amount_cents, due_date):
         if (not isinstance(customer_id, str) or not IDENTIFIER.fullmatch(customer_id)

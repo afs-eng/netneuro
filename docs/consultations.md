@@ -41,6 +41,14 @@ isso não habilita reservas hospedadas. Pagamento usa apenas sandbox quando conf
 
 ## Pagamento: adaptador PayPal Sandbox
 
+No novo incremento local Pix, novas cobranças exigem cliente individual vinculado
+ao próprio paciente. Cadastro completo aproveita o CPF recebido na requisição;
+contas antigas regularizam o vínculo em `/conta/dados`. Cobranças antigas mantêm o
+cliente original, inclusive para conciliação, sem trocar identificadores históricos.
+Requer `patients/0013_asaassandboxcustomer`, ainda não publicada. Contrato e limites
+em [cliente individual](asaas.md#cliente-individual-por-paciente--incremento-local).
+PayPal abaixo permanece inalterado.
+
 `apps.patients.paypal` implementa Orders v2 exclusivamente em
 `https://api-m.sandbox.paypal.com`, sem opção de selecionar Live. Não há SDK novo,
 Pix, cartão coletado pela plataforma, split ou repasse. Use conta Personal de sandbox

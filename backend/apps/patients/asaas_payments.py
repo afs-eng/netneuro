@@ -2,7 +2,6 @@
 
 from decimal import Decimal, InvalidOperation
 
-from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
@@ -19,7 +18,7 @@ from .asaas import (
     unavailable,
 )
 from .care_views import Conflict
-from .models import AsaasSandboxPayment, PayPalSandboxOrder
+from .models import AsaasSandboxCustomer, AsaasSandboxPayment, PayPalSandboxOrder
 
 
 class UncertainPayment(Conflict):
@@ -30,9 +29,7 @@ CHECK_FAILURES = ('unavailable', 'divergent', 'uncertain')
 
 
 def available():
-    return bool(sandbox_enabled()
-                and settings.ASAAS_SANDBOX_CUSTOMER_ID.startswith("cus_")
-                and IDENTIFIER.fullmatch(settings.ASAAS_SANDBOX_CUSTOMER_ID))
+    return sandbox_enabled()
 
 
 def validate_payment(data, row, order, payment_id=None, *, allow_refunds=False):
@@ -92,9 +89,6 @@ def require_pending(row, patient, profile, link):
 
 def checkout(row):
     require_sandbox()
-    customer = settings.ASAAS_SANDBOX_CUSTOMER_ID
-    if not customer or not IDENTIFIER.fullmatch(customer) or not customer.startswith("cus_"):
-        raise unavailable("config", "missing_synthetic_customer")
     # Claim durável: apenas quem cria a intenção pode enviar um único POST ao Asaas.
     # Repetições recuperam por referência, nunca supõem que ausência/timeout permite repostar.
     with transaction.atomic():
@@ -102,10 +96,19 @@ def checkout(row):
         require_pending(current, patient, profile, link)
         if PayPalSandboxOrder.objects.filter(consultation=current).exists():
             raise Conflict("Reserva com PayPal iniciado. Verifique esse pagamento antes de mudar.")
-        order, created = AsaasSandboxPayment.objects.get_or_create(
-            consultation=current,
-            defaults={"customer_id": customer, "due_date": timezone.localdate(timezone=BRASILIA)},
-        )
+        order = AsaasSandboxPayment.objects.filter(consultation=current).first()
+        created = order is None
+        if created:
+            # Nunca usar cliente compartilhado em cobranças novas. As antigas mantêm
+            # seu snapshot customer_id e continuam verificáveis pelo fluxo anterior.
+            binding = AsaasSandboxCustomer.objects.filter(patient=patient, status='ready').first()
+            if binding is None:
+                raise Conflict('Regularize seu vínculo Pix em Meus dados antes de preparar '
+                               'uma nova cobrança. Não é necessário criar outra conta.')
+            order = AsaasSandboxPayment.objects.create(
+                consultation=current, customer_id=binding.customer_id,
+                due_date=timezone.localdate(timezone=BRASILIA),
+            )
     client = AsaasSandboxClient()
     if not created and order.creation_rejected:
         # Só uma rejeição explícita e estruturada autoriza nova tentativa. Nunca timeout.

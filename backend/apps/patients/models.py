@@ -4,6 +4,30 @@ from django.conf import settings
 from django.db import models
 
 
+class AsaasSandboxCustomer(models.Model):
+    """Vínculo financeiro exclusivo do Sandbox; nunca contém o CPF em claro."""
+
+    patient = models.OneToOneField('Patient', on_delete=models.PROTECT)
+    reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    customer_id = models.CharField(max_length=128, unique=True, null=True, editable=False)
+    status = models.CharField(max_length=12, default='new', choices=[
+        ('new', 'Não enviado'), ('creating', 'Criação iniciada'),
+        ('uncertain', 'Resultado incerto'), ('rejected', 'Recusado'), ('ready', 'Vinculado'),
+    ])
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(status='ready', customer_id__isnull=False)
+                       & ~models.Q(customer_id='')) | models.Q(
+                           status__in=['new', 'creating', 'uncertain', 'rejected'],
+                           customer_id__isnull=True,
+                       ),
+            name='asaas_customer_state_consistent',
+        )]
+
+
 class GuardianProfile(models.Model):
     # Identidade e contato permanecem na conta; nascimento é autodeclarado, não verificado.
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)

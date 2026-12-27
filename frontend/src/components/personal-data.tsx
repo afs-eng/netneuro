@@ -5,6 +5,7 @@ import type { Account } from '@/components/account-access'
 import { formatPhone } from '@/components/patient-fields'
 import { Button } from '@/components/ui/button'
 import { EmailCode } from '@/components/email-code'
+import { AsaasCustomer } from '@/components/asaas-customer'
 import { requestSession, responseError } from '@/lib/session-api'
 
 type Profile = Account & {
@@ -116,5 +117,6 @@ export function PersonalData({ account, onSaved }: { account: Account; onSaved: 
         </div>
       </fieldset>
     </form>}
+    {account.role === 'patient' && profile.has_patient && profile.has_cpf && <AsaasCustomer key={account.id} />}
   </section>
 }

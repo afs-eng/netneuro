@@ -13,6 +13,30 @@ from .asaas import AsaasRejected, AsaasSandboxClient, AsaasUnavailable
                    ASAAS_SANDBOX_API_KEY="$aact_hmlg_synthetic-key")
 @patch("apps.patients.asaas.HTTPSConnection")
 class AsaasSandboxClientTests(SimpleTestCase):
+    def test_customer_creation_sends_minimum_fields_and_disables_notifications(self, connection):
+        self.response(connection, {'id': 'cus_individual'}, status=201)
+        AsaasSandboxClient().create_customer(name='Pessoa Fictícia', cpf='52998224725',
+                                              reference='synthetic-reference')
+        call = connection.return_value.request.call_args
+        self.assertEqual(call.args, ('POST', '/v3/customers'))
+        self.assertEqual(json.loads(call.kwargs['body']), {
+            'name': 'Pessoa Fictícia', 'cpfCnpj': '52998224725',
+            'externalReference': 'synthetic-reference', 'notificationDisabled': True,
+        })
+        connection.assert_called_once_with('api-sandbox.asaas.com', timeout=12)
+
+    def test_customer_search_only_accepts_opaque_reference(self, connection):
+        self.response(connection, {'data': [], 'totalCount': 0, 'hasMore': False})
+        client = AsaasSandboxClient()
+        client.find_customers('synthetic-reference')
+        self.assertEqual(connection.return_value.request.call_args.args,
+                         ('GET', '/v3/customers?externalReference=synthetic-reference&limit=2'))
+        connection.reset_mock()
+        for reference in ('../customers', 'x?cpfCnpj=123', 'https://example.invalid', None):
+            with self.assertRaises(AsaasUnavailable):
+                client.find_customers(reference)
+        connection.assert_not_called()
+
     def test_only_structured_validation_rejection_allows_retry(self, connection):
         kwargs = dict(customer_id="cus_synthetic", reference="synthetic-reference",
                       amount_cents=10000, due_date=date(2026, 12, 20))

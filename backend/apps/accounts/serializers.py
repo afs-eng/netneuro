@@ -93,7 +93,10 @@ class RegistrationSerializer(serializers.ModelSerializer):
         validated_data.setdefault("username", f"account_{uuid.uuid4().hex}")
         user = User.objects.create_user(**validated_data)
         if patient_data:
-            Patient.objects.create(account=user, full_name=user.get_full_name(), **patient_data)
+            from apps.patients.asaas_customers import schedule_registration
+            patient = Patient.objects.create(account=user, full_name=user.get_full_name(),
+                                             **patient_data)
+            schedule_registration(patient, self.fields['patient'].billing_cpf)
         if user.role == User.Role.PROFESSIONAL:
             Professional.objects.create(
                 user=user, display_name=user.get_full_name(), **professional_data

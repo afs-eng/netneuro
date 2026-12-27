@@ -45,7 +45,7 @@ PAYPAL_SANDBOX_WEBHOOK_ID = env("PAYPAL_SANDBOX_WEBHOOK_ID", default="").strip()
 ASAAS_SANDBOX_ENABLED = env.bool("ASAAS_SANDBOX_ENABLED", default=False)
 # Leitura literal: a chave começa com $, que não pode ser tratada como referência de env.
 ASAAS_SANDBOX_API_KEY = os.environ.get("ASAAS_SANDBOX_API_KEY", "").strip()
-# Cliente fictício criado pelo operador no sandbox. Não enviar cadastro real do paciente.
+# Legado, sem uso em novas cobranças. IDs antigos permanecem nas intenções existentes.
 ASAAS_SANDBOX_CUSTOMER_ID = env("ASAAS_SANDBOX_CUSTOMER_ID", default="").strip()
 ASAAS_SANDBOX_WEBHOOK_TOKEN = os.environ.get("ASAAS_SANDBOX_WEBHOOK_TOKEN", "").strip()
 SECRET_KEY = env("DJANGO_SECRET_KEY")
@@ -203,8 +203,6 @@ if NETNEURO_HOMOLOGATION:
     if ASAAS_SANDBOX_ENABLED:
         if not re.fullmatch(r"\$aact_hmlg_[!-~]+", ASAAS_SANDBOX_API_KEY):
             raise ImproperlyConfigured("Confira ASAAS_SANDBOX_API_KEY: use somente Sandbox.")
-        if not re.fullmatch(r"cus_[A-Za-z0-9_-]{1,124}", ASAAS_SANDBOX_CUSTOMER_ID):
-            raise ImproperlyConfigured("Confira ASAAS_SANDBOX_CUSTOMER_ID: use cliente fictício.")
     required = {
         "PAYPAL_SANDBOX_CLIENT_ID": PAYPAL_SANDBOX_CLIENT_ID,
         "PAYPAL_SANDBOX_CLIENT_SECRET": PAYPAL_SANDBOX_CLIENT_SECRET,
