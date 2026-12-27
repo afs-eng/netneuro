@@ -16,10 +16,148 @@ fiscal, agendador de repasses ou transferência integrada ao produto.
 ## Cliente individual por paciente — incremento local
 
 Usuário autorizou o cadastro individual aproveitando o CPF informado no cadastro
-da NetNeuro, sem pedi-lo novamente no fluxo normal. **Implementado localmente,
-somente Sandbox; não habilita dinheiro real.** Migração aditiva
+da NetNeuro, sem pedi-lo novamente no fluxo normal. **Implementado para Sandbox;
+não habilita dinheiro real.** Migração aditiva
 `patients/0013_asaassandboxcustomer`, gerada pelo Django, sem backfill, alterações
-em pacientes ou atualização de cobranças antigas. Não aplicada ao banco persistente.
+em pacientes ou atualização de cobranças antigas. Aplicação no Render confirmada
+pelo trecho de log fornecido pelo operador.
+
+**Atualização de 27/12/2026:** após a entrega local, o operador forneceu o log de
+aplicação da migração `0013` no Render, com build bem-sucedido.
+Isso não comprova o fluxo funcional com o provedor;
+o registro atual e o roteiro de aceite estão na seção seguinte.
+
+### Aceite hospedado — registro em 27/12/2026
+
+**Situação: parcial, aguardando execução autenticada pelo operador.**
+O agente não acessou o banco, Render ou painel Asaas, não recebeu credenciais e
+não criou contas/clientes/cobranças remotos. As regras locais limitam Playwright
+a serviços locais e dados fictícios; não usar sessão pessoal ou ler `.env` para
+contornar essa fronteira. A autorização desta etapa permite preparar/registrar
+evidências, não transforma teste pendente em teste executado.
+
+| Item | Situação | Evidência / limite |
+| --- | --- | --- |
+| Migração `0013` | Confirmada por log fornecido pelo operador | `Applying patients.0013_asaassandboxcustomer... OK` |
+| Build do backend | Confirmado por log fornecido pelo operador | `Build successful` no mesmo trecho |
+| Nova versão em execução | Pendente de confirmação | O trecho da `0013` termina no build; não comprova inicialização nem commit servido |
+| Cliente individual novo | Pendente | Falta relato/observação do cadastro fictício no painel Sandbox |
+| Cobrança no cliente correto | Pendente | Falta comparar cobrança e cliente privadamente no painel |
+| Reutilização do cliente | Pendente | Falta segunda cobrança elegível no mesmo cliente, sem duplicação |
+| Regularização de conta antiga | Pendente | Falta concluir o vínculo em Meus dados e conferir cobrança posterior |
+| Confirmação automática/webhook neste fluxo | Falhou na tentativa relatada; correção local testada, aceite remoto pendente | Operador apresentou HTTP 400 e “Notificação inválida”; consulta confirmada por verificação manual |
+
+`Pendente` significa ausência de evidência externa, não reprovação. A falha do
+webhook relatada posteriormente está detalhada abaixo. Os testes locais anteriores permanecem
+registrados separadamente e não são repetidos ou contados como aceite hospedado.
+
+#### Incidente: ID de evento com ampersand — correção local em 27/12/2026
+
+Operador informou cadastro do webhook Sandbox e configuração privada do token no
+Render. Captura dos logs mostrou entregas `PAYMENT_RECEIVED` rejeitadas com HTTP
+400, resposta “Notificação inválida” e penalização da fila. A verificação manual
+confirmou a consulta e sua exibição para a profissional, segundo relato/capturas.
+Nenhum acesso remoto foi feito pelo agente e nenhum identificador ou corpo do
+evento fornecido pelo operador foi copiado para fixtures ou documentação.
+
+Causa reproduzida localmente: `asaas_views.py` reutilizava a validação de IDs de
+cobrança para o ID opaco do evento, rejeitando o caractere `&` presente no formato
+recebido. Correção separa `EVENT_IDENTIFIER`, aceitando esse caractere sem remover
+ou transformar o ID. Mantém limite de 128 caracteres, rejeição de whitespace,
+controles, Unicode e separadores de caminho; IDs de cobrança/cliente seguem
+inalterados. Autenticação, consulta server-side e deduplicação não foram relaxadas.
+Não requer migração ou nova dependência da aplicação.
+
+Evidência TDD em `apps.patients.test_asaas_updates` (dados sintéticos): antes da
+correção, 17 testes executados, com três falhas esperadas por HTTP 400 nos cenários
+com `&`; após a correção, os mesmos 17 passaram. Acrescentado também cenário de
+reentrega após verificação manual, sem duplicação de recibo/evento de confirmação.
+Os cinco testes novos cobrem ID com `&`, preservação/deduplicação, retry após falha,
+limites/entradas inválidas, ID de cobrança ainda restrito e recuperação após o
+botão manual. Validação final:
+
+- `uv run python manage.py test --settings=config.test_settings`: 355 testes,
+  335 aprovados e 20 pulados (SQLite isolado; transporte Asaas simulado).
+- `uv run ruff check .`: aprovado.
+- `uv run python manage.py makemigrations --check --dry-run --settings=config.test_settings`:
+  nenhuma mudança detectada.
+- `git diff --check`: aprovado.
+
+Sem alteração em SQL, constraints ou transações; PostgreSQL não foi executado
+nesta correção. Cobertura percentual não medida. Sem commit/push/deploy ou chamada
+ao provedor pelo agente. Mudanças documentais anteriores foram preservadas.
+
+**Próximo passo, somente após publicação autorizada da correção:** confirmar versão
+ativa, verificar estado da fila e reentrega no painel Sandbox. Não remover eventos
+da fila nem desativar autenticação para contornar o erro. Reentrega da cobrança já
+confirmada manualmente valida aceitação/deduplicação, mas não comprova confirmação
+automática: para esse aceite ainda será necessário um novo cenário fictício dentro
+do prazo, sem usar Verificar Pix ou conciliação, com confirmação na interface e
+entrega HTTP 200. Nenhum desses passos remotos foi executado nesta correção local.
+
+#### Roteiro do operador — somente dados fictícios
+
+1. Confirmar no deploy correspondente a esta entrega a versão/commit servido e a
+   mensagem de serviço ativo. Na interface publicada, conferir que a seção
+   **Meus dados → Cadastro para Pix · Sandbox** está disponível para paciente com
+   cadastro completo. Não reenviar migração ou disparar novo deploy só para testar.
+2. Criar **uma nova conta adulta fictícia**, com CPF de teste válido e não utilizado
+   por outra conta da NetNeuro. Não criar o cliente manualmente no painel Asaas.
+   Conferir se aparece **Cadastro individual vinculado** sem nova pergunta de CPF.
+   No painel **Sandbox**, confirmar cliente com o nome fictício informado; só o
+   nome não serve como prova de que a cobrança foi associada corretamente.
+3. Reservar um horário futuro elegível e gerar o Pix de R$ 100. Comparar privadamente
+   o identificador da cobrança mostrado na NetNeuro com a cobrança no painel,
+   confirmando que pertence ao cliente novo, e não ao cliente compartilhado legado.
+   Repetir a preparação na mesma reserva deve manter a cobrança, não criar outra.
+4. Usar a simulação de pagamento do **Sandbox**, antes da expiração da reserva
+   (no máximo 15 minutos e limitada ao início da sessão). Não usar aplicativo de
+   banco ou dinheiro real. Atualizar a lista na NetNeuro **sem Verificar Pix e sem
+   comando de conciliação**. Conferir consulta confirmada e, no painel, a entrega
+   correspondente do webhook com resposta de sucesso. Não compartilhar o corpo
+   ou headers dessa entrega. Se expirar, interromper o cenário: pagamento tardio
+   pode ir para análise, não deve ser apresentado como falha do cadastro.
+5. Na mesma conta, reservar outro horário permitido, sem sobreposição, e gerar
+   outra cobrança. Comparar privadamente se usa o **mesmo cliente** da primeira,
+   sem novo pedido de CPF ou cliente duplicado. Esse cenário verifica reutilização;
+   não é necessário simular o pagamento da segunda cobrança para este critério.
+6. Em conta antiga **fictícia** completa sem vínculo individual, abrir **Meus dados**
+   e regularizar uma vez com o mesmo CPF do cadastro. Conferir vínculo pronto,
+   recarregar e verificar que não pede CPF novamente. Nova cobrança deve usar esse
+   cliente; cobrança anterior deve manter o cliente histórico. Não editar CPF em
+   banco/admin nem excluir clientes, intenções, pacientes ou reservas para forçar
+   resultado. Se já houver vínculo incerto, usar **Verificar vínculo Pix** e relatar
+   o estado; não criar cliente manualmente para tentar recuperá-lo.
+
+Se houver erro ou resultado divergente, parar o cenário e relatar somente etapa,
+código técnico de erro (se disponível), horário UTC e resultado esperado/observado
+sem dados pessoais. Não repetir cadastros nem recriar cobranças às cegas.
+
+#### Retorno mínimo para registrar as evidências
+
+Enviar somente resultados e horário UTC aproximado, sem CPF, e-mail, nome real,
+QR/copia-e-cola, URL com identificadores, IDs externos, segredos, cookies, headers
+ou corpos de webhook. Capturas são opcionais e precisam estar sanitizadas.
+
+```text
+Horário UTC aproximado:
+Nova versão ativa / commit conferido:
+Cadastro novo → vínculo individual pronto sem repetir CPF: sim / não / não testado
+Cobrança ligada ao cliente novo correto: sim / não / não testado
+Repetir preparação mantém a mesma cobrança: sim / não / não testado
+Consulta confirmada sem Verificar Pix ou conciliação: sim / não / não testado
+Entrega correspondente do webhook com sucesso: sim / não / não testado
+Segunda cobrança usa o mesmo cliente: sim / não / não testado
+Conta antiga regularizada e vínculo preservado após recarga: sim / não / não testado
+Nova cobrança da conta antiga usa o cliente individual: sim / não / não testado
+Cobrança anterior preservou o cliente histórico: sim / não / não testado
+Falha observada (somente etapa e código técnico):
+```
+
+Atualizar cada item com sua fonte (relato do operador ou evidência observada), sem
+generalizar um caso aprovado para todo o sistema. Enquanto houver item pendente,
+não declarar aceite integral nem liberar Live. Backup/restauração continuam sem
+comprovação; o sucesso da migração não comprova capacidade de recuperação.
 
 ### Contrato e proteção dos dados
 
@@ -92,10 +230,11 @@ PayPal, preço, reserva, webhook, estorno/análise e repasse mensal não foram a
 | CI-05 | Conta antiga completa / regularizar próprio CPF / reaproveita vínculo; cobrança antiga preservada | API, checkout e QA desktop/celular |
 | CI-06 | Falha do PSP ou rollback local / registrar / conta não se perde; rollback não envia | Testes de falha e transação |
 
-### Implantação e aceite ainda pendentes
+### Cuidados de operação e aceite
 
-1. Revisar diff e obter autorização específica para commit/push/deploy/migração.
-   Confirmar backup e recuperação antes do push que dispara migração no Render.
+1. A aplicação da `0013` já foi relatada pelo operador com log. Não reaplicá-la ou
+   fazer novo deploy por inferência. Alterações futuras exigem revisão/autorização
+   específica de commit/push/deploy/migração e confirmação de backup/recuperação.
 2. Coordenar os processos de cadastro/checkout: não manter escritores antigos
    criando cobranças com cliente compartilhado durante a ativação. Migração somente
    cria tabela nova; não altera CPFs nem cobranças existentes. Reverter aplicação

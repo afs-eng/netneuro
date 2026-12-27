@@ -45,7 +45,8 @@ No novo incremento local Pix, novas cobranças exigem cliente individual vincula
 ao próprio paciente. Cadastro completo aproveita o CPF recebido na requisição;
 contas antigas regularizam o vínculo em `/conta/dados`. Cobranças antigas mantêm o
 cliente original, inclusive para conciliação, sem trocar identificadores históricos.
-Requer `patients/0013_asaassandboxcustomer`, ainda não publicada. Contrato e limites
+Requer `patients/0013_asaassandboxcustomer`; aplicação confirmada pelo log fornecido
+pelo operador. Aceite funcional hospedado do cliente individual ainda pendente. Contrato e limites
 em [cliente individual](asaas.md#cliente-individual-por-paciente--incremento-local).
 PayPal abaixo permanece inalterado.
 

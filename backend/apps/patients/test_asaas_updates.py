@@ -47,6 +47,72 @@ class AsaasUpdateTests(APITestCase):
         self.assertEqual(self.notify(row).status_code, 200)
         self.assertEqual(PaymentReceipt.objects.count(), 1)
 
+    def test_webhook_ampersand_event_id_is_preserved_and_deduplicated(self, mock):
+        row, client, _ = self.start_checkout(mock)
+        client.get_payment.return_value = self.payment(row, status='RECEIVED')
+        client.get_payment.reset_mock()
+        # ID opaco: inclui separador usado pelo provedor, sem dados externos reais.
+        event_id = 'evt_synthetic_received&12345678'
+        for _ in range(2):
+            self.assertEqual(self.notify(row, event_id).status_code, 200)
+        row.refresh_from_db()
+        self.assertEqual(row.status, 'confirmed')
+        self.assertEqual(AsaasSandboxEvent.objects.get().event_id, event_id)
+        self.assertEqual(PaymentReceipt.objects.count(), 1)
+        self.assertEqual(row.events.filter(kind='payment_confirmed').count(), 1)
+        client.get_payment.assert_called_once()
+
+    def test_ampersand_event_retries_after_provider_failure(self, mock):
+        row, client, _ = self.start_checkout(mock)
+        event_id = 'evt_synthetic_retry&12345678'
+        client.get_payment.side_effect = AsaasUnavailable()
+        self.assertEqual(self.notify(row, event_id).status_code, 503)
+        self.assertFalse(AsaasSandboxEvent.objects.exists())
+        self.assertFalse(PaymentReceipt.objects.exists())
+        client.get_payment.side_effect = None
+        client.get_payment.return_value = self.payment(row, status='RECEIVED')
+        self.assertEqual(self.notify(row, event_id).status_code, 200)
+        self.assertEqual(self.notify(row, event_id).status_code, 200)
+        self.assertEqual(AsaasSandboxEvent.objects.get().event_id, event_id)
+        self.assertEqual(PaymentReceipt.objects.count(), 1)
+
+    def test_event_id_limit_and_payment_id_validation_remain_strict(self, mock):
+        invalid_ids = ('', 'evt_' + 'a' * 125, 'evt_bad/part&1', 'evt_bad?x=1',
+                       'evt_bad\n', 'evt_bad\x00', 'evt_bad space', 'evt_á&1', None, 123)
+        payloads = [{'id': value, 'event': 'PAYMENT_RECEIVED',
+                     'payment': {'id': 'pay_synthetic1'}} for value in invalid_ids]
+        payloads.append({'id': 'evt_synthetic&123', 'event': 'PAYMENT_RECEIVED',
+                         'payment': {'id': 'pay_synthetic&123'}})
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    self.webhook, payload, format='json',
+                    HTTP_ASAAS_ACCESS_TOKEN='synthetic-webhook-token-0123456789-abcd',
+                )
+                self.assertEqual(response.status_code, 400)
+        mock.assert_not_called()
+        self.assertFalse(AsaasSandboxEvent.objects.exists())
+
+    def test_event_id_at_storage_limit_is_accepted(self, mock):
+        row, client, _ = self.start_checkout(mock)
+        client.get_payment.return_value = self.payment(row, status='RECEIVED')
+        event_id = 'evt_' + 'a' * 122 + '&1'
+        self.assertEqual(len(event_id), 128)
+        self.assertEqual(self.notify(row, event_id).status_code, 200)
+        self.assertEqual(AsaasSandboxEvent.objects.get().event_id, event_id)
+
+    def test_ampersand_event_after_manual_verification_does_not_duplicate_receipt(self, mock):
+        row, client, _ = self.start_checkout(mock)
+        client.get_payment.return_value = self.payment(row, status='RECEIVED')
+        response = self.client.post(f'{self.url}{row.pk}/asaas-verify-payment/', {})
+        self.assertEqual(response.status_code, 200)
+        receipt = PaymentReceipt.objects.get()
+        for _ in range(2):
+            self.assertEqual(self.notify(row, 'evt_synthetic_delayed&123').status_code, 200)
+        self.assertEqual(PaymentReceipt.objects.get().pk, receipt.pk)
+        self.assertEqual(row.events.filter(kind='payment_confirmed').count(), 1)
+        self.assertEqual(AsaasSandboxEvent.objects.count(), 1)
+
     def test_invalid_webhook_auth_never_contacts_provider(self, mock):
         for token in ('', 'wrong', '$aact_hmlg_synthetic-key'):
             result = self.client.post(self.webhook, {}, format='json',

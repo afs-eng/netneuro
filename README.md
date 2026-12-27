@@ -4,7 +4,7 @@ Base de uma plataforma de psicologia online: pacientes escolhem uma profissional
 
 Para continuar o trabalho entre sessões, consulte [`docs/retomada.md`](docs/retomada.md): estado da entrega, decisões pendentes e próximo incremento recomendado.
 
-Para preparar uma **homologação temporária gratuita** na Vercel e no Render, siga [`docs/deployment.md`](docs/deployment.md). Configuração versionada, sem deploy executado, prontuário remoto bloqueado e PostgreSQL Free com expiração em 30 dias. Não usar para dados reais.
+Para preparar uma **homologação temporária gratuita** na Vercel e no Render, siga [`docs/deployment.md`](docs/deployment.md). Configuração versionada, prontuário remoto bloqueado e PostgreSQL Free com expiração em 30 dias. Não usar para dados reais.
 
 ## Stack
 
@@ -19,8 +19,11 @@ Asaas foi escolhido para o futuro recebimento e repasse mensal via Pix. O
 backend no sandbox local ou em homologação hospedada explícita, desativado por
 padrão. O novo incremento local cria cliente individual usando o CPF recebido no
 cadastro e reutiliza seu vínculo nas cobranças, sem guardar CPF em claro; contas
-antigas regularizam em **Meus dados**. Requer `patients/0013_asaassandboxcustomer`,
-ainda não publicada/aplicada ao banco hospedado. No Render, manter `DJANGO_DEBUG=false`.
+antigas regularizam em **Meus dados**. O log fornecido pelo operador confirma
+`patients/0013_asaassandboxcustomer` aplicada e build bem-sucedido no Render.
+Aceite funcional do cliente individual hospedado ainda pendente; veja o
+[roteiro e registro de evidências](docs/asaas.md#aceite-hospedado--registro-em-27122026).
+No Render, manter `DJANGO_DEBUG=false`.
 Preserva PayPal; não envia repasses. Webhook autenticado, conciliação por comando e
 tratamento conservador de estornos implementados localmente; ativação/validação do
 webhook hospedado pendentes. Cadastro de chaves, financeiro, notas e uso com dinheiro

@@ -1,8 +1,58 @@
 # Ponto de retomada — NetNeuro
 
-Atualizado em 26/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
+Atualizado em 27/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
 
 ## Objetivo ativo
+
+### Correção local do webhook Asaas — ID de evento com `&`
+
+Após cadastrar webhook/token conforme orientação, operador apresentou logs Sandbox
+com HTTP 400, “Notificação inválida” e fila penalizada. Consulta confirmou somente
+após Verificar Pix. Identificado e reproduzido uso indevido da regex de cobrança
+no ID do evento em `backend/apps/patients/asaas_views.py`. Validador específico agora
+aceita `&`, preserva ID integral/limite 128 e não afrouxa autenticação ou IDs de
+cobrança/cliente. Sem migração ou dependência nova da aplicação.
+
+Cinco regressões sintéticas em `test_asaas_updates.py`: confirmação/deduplicação,
+retry após indisponibilidade, limites/entradas inválidas/ID de cobrança restrito,
+limite aceito e reentrega após confirmação manual. RED: três falhas esperadas entre
+17 testes; GREEN: 17 aprovados, seguido da regressão adicional e suíte geral com
+355 testes (335 aprovados, 20 pulados em SQLite), Ruff e verificação de migrações
+aprovados. PostgreSQL e cobertura percentual não executados/medidos nesta correção;
+não houve mudança em SQL/constraints/transações. Evidência detalhada em `docs/asaas.md`.
+
+Sem commit/push/deploy. Preservadas mudanças documentais anteriores. Aceite remoto
+continua pendente: publicação exige autorização específica, depois conferir fila e
+reentrega HTTP 200; confirmação automática exige cenário novo sem botão manual.
+Não remover evento da fila nem recriar cobrança para contornar rejeição. Nenhum
+segredo, identificador externo real ou payload recebido foi salvo nos testes/docs.
+
+### Aceite funcional do cliente individual Sandbox — em andamento
+
+Usuário autorizou preparar o aceite funcional e atualizar a documentação com
+evidências. Git estava limpo; último commit local conferido: `3b331bf`, funcionalidades
+com CPF. Não foi confirmado que esse commit específico está sendo servido na
+hospedagem. Log fornecido pelo operador comprova
+`Applying patients.0013_asaassandboxcustomer... OK` e `Build successful` no Render;
+não mostra inicialização desse deploy nem prova integração funcional com o Asaas.
+
+README e contratos atualizados para distinguir migração relatada de aceite pendente.
+Matriz de evidências, roteiro para conta nova/antiga, reutilização de cliente e
+confirmação automática em `docs/asaas.md`, seção **Aceite hospedado — registro em
+27/12/2026**. Nenhum cenário externo novo foi executado pelo agente. Sem acesso
+autenticado ao Asaas/Render, sem leitura de segredos e com Playwright restrito a
+serviços locais, a execução depende do operador. Não solicitar credenciais ou
+sessão pessoal, nem criar clientes manuais para tentar completar o teste.
+
+Próxima ação: operador confirmar versão ativa e fornecer resultados sanitizados
+do roteiro; então registrar aprovado/falhou/não testado por cenário com sua fonte.
+Aceite integral, produção Live e restauração de backup continuam sem comprovação.
+Não executar nova migração, publicação ou alterar configuração por inferência.
+Esta etapa muda somente documentação, sem testes da aplicação ou acesso remoto.
+
+As seções a seguir preservam evidências históricas da entrega local, anteriores ao
+log da `0013`; a indicação de publicação pendente nelas não é o estado atual da
+migração relatada. Testes históricos não foram executados novamente nesta etapa.
 
 ### Cliente individual Asaas — implementação local aprovada
 

@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 from secrets import compare_digest
 
@@ -14,6 +15,10 @@ from rest_framework.views import APIView
 from . import asaas_payments
 from .asaas import IDENTIFIER, require_sandbox, unavailable
 from .models import AsaasSandboxEvent, AsaasSandboxPayment
+
+# ID de evento é opaco e pode conter '&'. Não é usado em URL do provedor;
+# preservar integralmente para deduplicação, sem relaxar IDs de cobrança/cliente.
+EVENT_IDENTIFIER = re.compile(r"[A-Za-z0-9_&-]{1,128}\Z")
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -39,7 +44,7 @@ class AsaasSandboxWebhookView(APIView):
             event_id, event = data["id"], data["event"]
             payment = data["payment"]
             payment_id = payment["id"]
-            if (not isinstance(event_id, str) or not IDENTIFIER.fullmatch(event_id)
+            if (not isinstance(event_id, str) or not EVENT_IDENTIFIER.fullmatch(event_id)
                     or not isinstance(event, str) or not event.startswith("PAYMENT_")
                     or len(event) > 80 or not isinstance(payment_id, str)
                     or not IDENTIFIER.fullmatch(payment_id)):
