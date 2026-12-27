@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from apps.professionals.availability import BRASILIA
 
@@ -19,6 +20,13 @@ from .asaas import (
 )
 from .care_views import Conflict
 from .models import AsaasSandboxPayment, PayPalSandboxOrder
+
+
+class UncertainPayment(Conflict):
+    """Criação sem resultado único; nunca autoriza repetir o POST."""
+
+
+CHECK_FAILURES = ('unavailable', 'divergent', 'uncertain')
 
 
 def available():
@@ -56,8 +64,8 @@ def recover_payment(client, row, order, *, allow_refunds=False):
     if (result.get("totalCount") != 1 or result.get("hasMore") is not False
             or not isinstance(matches, list) or len(matches) != 1
             or not isinstance(matches[0], dict)):
-        raise Conflict("Criação do Pix ainda incerta ou divergente. Não pague novamente; "
-                       "aguarde e tente verificar ou procure o suporte.")
+        raise UncertainPayment("Criação do Pix ainda incerta ou divergente. Não pague novamente; "
+                               "aguarde e tente verificar ou procure o suporte.")
     validate_payment(matches[0], row, order, allow_refunds=allow_refunds)
     store_payment_id(order, matches[0]["id"])
     return order.payment_id
@@ -143,7 +151,41 @@ def checkout(row):
             "expires_at": current.expires_at.isoformat()}
 
 
-def verify_payment(row, *, allow_pending=False, expected_event=None):
+def verify_payment(row, *, allow_pending=False, expected_event=None, source='manual'):
+    require_sandbox()
+    if source not in ('manual', 'webhook', 'reconciliation'):
+        raise ValueError('Origem de verificação inválida.')
+    # Reserva um número antes da rede, em transação curta sem locks assistenciais.
+    # Uma tentativa antiga que terminar depois não sobrescreve o resultado da mais nova.
+    with transaction.atomic():
+        order = AsaasSandboxPayment.objects.select_for_update().filter(consultation=row).first()
+        if order is None:
+            raise Conflict("Nenhum Pix Asaas iniciado para esta reserva.")
+        order.check_attempts += 1
+        attempt = order.check_attempts
+        order.save(update_fields=['check_attempts'])
+    try:
+        result, outcome = _verify_payment(row, expected_event=expected_event)
+    except APIException as exc:
+        outcome = ('uncertain' if isinstance(exc, UncertainPayment)
+                   else 'divergent' if isinstance(exc, Conflict) else 'unavailable')
+        record_check(order.pk, attempt, outcome, source)
+        raise
+    record_check(order.pk, attempt, outcome, source)
+    result._asaas_check_result = outcome
+    if outcome == 'pending' and not allow_pending:
+        raise Conflict("Pix ainda não recebido no Asaas Sandbox. Nenhum pagamento presumido.")
+    return result
+
+
+def record_check(order_id, attempt, outcome, source):
+    # Apenas categorias internas. Nunca persistir mensagens, corpos ou exceções do PSP.
+    AsaasSandboxPayment.objects.filter(pk=order_id, check_attempts=attempt).update(
+        last_checked_at=timezone.now(), last_check_result=outcome, last_check_source=source,
+    )
+
+
+def _verify_payment(row, *, expected_event=None):
     require_sandbox()
     order = AsaasSandboxPayment.objects.filter(consultation=row).first()
     if order is None:
@@ -183,12 +225,10 @@ def verify_payment(row, *, allow_pending=False, expected_event=None):
                 current.payment_status = "review"
             current.save(update_fields=["needs_review", "payment_status", "revision"])
             row.refresh_from_db()
-            return row
+            return row, target
         if status != "RECEIVED":
-            if allow_pending:
-                row.refresh_from_db()
-                return row
-            raise Conflict("Pix ainda não recebido no Asaas Sandbox. Nenhum pagamento presumido.")
+            row.refresh_from_db()
+            return row, 'pending'
         if order.first_received_at is None:
             # Sandbox não fornece hora bancária no paymentDate. Usar a primeira observação
             # local, conservadora: recebimento observado após expiração entra em análise.
@@ -202,4 +242,4 @@ def verify_payment(row, *, allow_pending=False, expected_event=None):
         order.financial_status = "received"
         order.save(update_fields=["financial_status"])
     row.refresh_from_db()
-    return row
+    return row, 'review' if row.needs_review else 'received'

@@ -13,6 +13,141 @@ Webhook autenticado e conciliação por comando implementados, ainda sem valida�
 externa do webhook. Não há cadastro de chaves Pix, extrato profissional, aprovação
 fiscal, agendador de repasses ou transferência integrada ao produto.
 
+## Rastreabilidade e retomada da conciliação — 26/12/2026
+
+**Implementação local, sem publicação ou acesso ao provedor.** Migração aditiva
+`patients/0012_asaas_verification_tracking` gerada pelo Django e aplicada somente
+em bancos descartáveis de testes. Implantação futura exige backup/restauração,
+revisão e coordenação da migração com os processos da nova versão; não manter
+escritores antigos durante essa mudança. Nenhum banco persistente foi migrado.
+
+### Contrato operacional
+
+- `check_attempts`: número de verificações iniciadas de uma cobrança conhecida,
+  depois do gate Sandbox. Preparar/recuperar código Pix não incrementa este contador.
+- `last_checked_at`, `last_check_result` e `last_check_source`: resultado técnico
+  da tentativa mais nova iniciada, quando concluída, nas origens `manual`, `webhook`
+  ou `reconciliation`. Uma resposta antiga não sobrescreve uma tentativa mais nova.
+  Se a tentativa nova ainda está em andamento, conserva-se a última informação
+  concluída disponível; a conclusão antiga concorrente é ignorada. Não é uma tabela
+  de auditoria de todas as tentativas. Interrupção do processo pode aumentar o
+  contador sem novo resultado; não há watchdog ou recuperação automática instalada.
+- Resultados: `pending` (provedor ainda não informa recebimento), `received`,
+  `review`, `refunded`, `uncertain` (criação sem confirmação única), `divergent`
+  (dados incompatíveis) e `unavailable` (indisponibilidade/configuração/sincronização).
+  São categorias internas, nunca texto bruto, corpo ou credencial do provedor.
+- O resultado de uma consulta ao provedor é separado do histórico financeiro:
+  observar `PENDING` depois de um recebimento não cria novo recibo nem apaga o
+  anterior. Estorno/análise persistente continua bloqueado conforme o contrato.
+- Webhook inválido, desconhecido ou duplicado já processado não é uma nova
+  verificação da cobrança. Eventos aceitos continuam deduplicados como antes.
+
+Na gestão, a listagem e o detalhe acrescentam os campos
+`asaas_last_checked_at`, `asaas_last_check_result`, `asaas_last_check_source`,
+`asaas_check_attempts` e `asaas_pending_reason`. São exclusivos do endpoint
+administrativo existente; não expõem cliente, identificador externo ou respostas
+do Asaas. A permissão `patients.view_consultation_queue` não foi ampliada.
+
+Criação com intenção persistida mas sem `payment_id` e sem rejeição explícita entra
+como `uncertain`, mesmo antes da primeira verificação; pode aparecer brevemente
+durante a criação em curso. Falhas `unavailable`, `divergent` e `uncertain` também
+entram em `payment_review`, sem alterar `needs_review` ou o pagamento histórico.
+Criação rejeitada explicitamente, ou simples espera de pagamento, não entra por si
+só. Ao desaparecer a falha técnica em nova verificação, o item sai se não houver
+outra pendência. Alertas financeiros e solicitações existentes não são liberados.
+
+### Execução manual autorizada
+
+Em `backend/`, **somente no ambiente Sandbox explicitamente autorizado**:
+
+```sh
+# Varredura normal, incluindo cobranças já recebidas para identificar estornos:
+uv run python manage.py reconcile_asaas_sandbox --limit 100 --after-id 0
+
+# Recuperar falhas anteriores, independentemente do cursor avançado da varredura:
+uv run python manage.py reconcile_asaas_sandbox --retry-failures --limit 100 --after-id 0
+```
+
+Saída: `verificados`, `aguardando`, `recebidos`, `em_analise`, `estornados`,
+`falhas` e `after_id`. `verificados` conta consultas concluídas sem erro técnico;
+`recebidos` não é quantidade de novos recibos nem prova de confirmação da consulta.
+Recebimentos tardios inelegíveis são classificados como análise. Espera normal
+não causa saída não zero; falha técnica causa erro e a mensagem de retomada.
+
+O cursor usa o ID interno da intenção Asaas, não o ID da consulta, e avança até
+o último item examinado, inclusive se houve falha. Continue os lotes pelo cursor
+retornado; uma página vazia termina a passagem. **Em toda nova passagem de
+recuperação comece `--retry-failures --after-id 0`**: apenas continuar o cursor
+normal não revisita falhas anteriores. O filtro de retomada inclui falhas técnicas
+e criações incertas, não os alertas financeiros já classificados. Estes continuam
+na fila para procedimento específico ainda não implementado.
+
+As duas formas consultam cobranças existentes e podem atualizar o estado local;
+nunca criam cobrança, captura, devolução ou transferência. Não executar como
+simples diagnóstico. Não foi instalado scheduler/Celery Beat, job remoto ou botão
+administrativo que acione a conciliação.
+
+### Critérios e evidências locais
+
+| Critério | Cenário Dado/Quando/Então | Verificação |
+|---|---|---|
+| CA-01 | Dada cobrança pendente, quando conciliada, então registra espera sem recibo nem análise financeira automática. | `test_pending_is_tracked_without_becoming_financial_review` |
+| CA-02 | Dado lote com falha no primeiro item, quando avançado e retomado do zero no modo de falhas, então os demais são processados e o primeiro recuperado sem novo POST. | `test_failure_is_retried_independently_of_advanced_scan_cursor` |
+| CA-03 | Dadas criação incerta/falha técnica, quando a equipe autorizada lê a fila, então vê motivo/última verificação; outras contas não acessam nem há dados externos. | `PixQueueTests` |
+| CA-04 | Dadas três fontes concorrentes, quando verificam o mesmo pagamento, então há um recibo e uma confirmação, com três tentativas contabilizadas. | `test_webhook_manual_and_reconciliation_share_one_receipt_and_track_attempts` (PostgreSQL) |
+| CA-05 | Dado resultado antigo atrasado, quando termina, então não sobrescreve a verificação mais nova ou apaga recebimento. | `test_old_attempt_cannot_replace_newer_result_or_financial_state` |
+
+Testes escritos antes do código falharam pela ausência dos campos, categorias e
+inclusão da criação incerta na fila. Após implementação: **330 testes PostgreSQL
+aprovados** em contêiner local descartável, sem `.env` e com integrações simuladas;
+SQLite: 330 encontrados, 311 aprovados/19 pulados, sem equivalência de locks.
+Ruff e checagem de migrações aprovados. Comandos de verificação: os de `AGENTS.md`,
+com `--settings=config.test_settings` para SQLite e configuração PostgreSQL
+explicitamente isolada para a suíte completa.
+
+Frontend: `npm run lint`, `npm run typecheck`, `npm run build` aprovados;
+`npm run test:public` (21 testes) e
+`node --test frontend/tests/asaas-pix.test.mjs frontend/tests/professional-calendar.test.mjs frontend/tests/deployment-config.test.mjs frontend/tests/session-api.test.mjs`
+(19 testes) aprovados. Aviso existente do Node sobre detecção de módulo TypeScript,
+sem falha; não foram alteradas dependências ou configurações para ocultá-lo.
+
+Playwright local, API inteiramente fictícia: 1440×900 e 390×844, lista/detalhe,
+criação incerta sem verificação, indisponibilidade, divergência e estorno, filtro por
+ID, retorno à fila, atualização, vazio e acesso negado. Foco no conteúdo após
+navegação e foco visível por teclado; sem overflow horizontal. Build final de QA
+sem erros de console; 403/503 dos cenários negativos foram esperados. O primeiro
+servidor de QA usava rewrite do build para API local inativa; refeito o build com
+origem da API fictícia, sem alterar configuração versionada. Ao concluir, build
+normal regenerado e processos próprios/contêiner descartável encerrados.
+O teste visual não é um E2E autônomo versionado nem mede cobertura percentual.
+
+Autorrevisão (não independente): comparados os arquivos alterados com a base Git
+e examinados os consumidores `booking_views.py`, `asaas_views.py`, comando de
+conciliação, fila administrativa e seus testes. O retorno de `verify_payment`
+continua sendo a consulta para o serializer; os campos administrativos não foram
+acrescentados às respostas assistenciais. Não foram removidos controles de
+titularidade, CSRF, gate Sandbox ou validação de valores. A seleção SQL da fila
+continua limitada e paginada; teste anterior de três consultas SQL aprovado.
+Sem achado bloqueante neste diff; omitidos segredos, `aux/`, dados e serviços reais.
+
+Autoavaliação da entrega local, não certificação:
+
+| Eixo | Nota / 5 | Evidência e limite |
+|---|---|---|
+| Precisão | 4 | 330 testes PostgreSQL; revisão do próprio autor, não independente. |
+| Completude | 4 | CA-01 a CA-05 cobertos; interação visual ainda sem E2E autônomo versionado. |
+| Clareza | 4 | Estados técnicos separados do financeiro; histórico antigo dos documentos ainda exige atenção. |
+| Ação | 4 | Retomada e migração descritas; ativação exige procedimento autorizado, não instalação automática. |
+| Concisão | 4 | Reutiliza fila/contratos atuais; ressalvas operacionais tornam esta seção extensa. |
+
+Média 4,0/5. Melhoria prioritária: regressão autônoma da interface em incremento
+próprio; revisão independente antes de operação real. Aceite do usuário pendente,
+sem presumir concordância com a autoavaliação ou autorizar trabalho adicional.
+
+Não prova webhook remoto, operação financeira real, monitoramento contínuo ou
+revisão independente. Aceite hospedado continua sendo o roteiro abaixo, mediante
+autorização específica; não foi feito commit, push, deploy ou chamada externa.
+
 ## Incremento — webhook, conciliação e estornos (20/12/2026)
 
 O usuário validou o checkout hospedado com pagamento simulado e consulta confirmada.

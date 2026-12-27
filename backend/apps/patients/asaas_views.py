@@ -65,6 +65,7 @@ class AsaasSandboxWebhookView(APIView):
                 raise ParseError("Notificação divergente.")
             return Response({"received": True})
         # Falha externa responde 5xx/409, sem marcar como processado, permitindo reentrega.
-        asaas_payments.verify_payment(order.consultation, allow_pending=True, expected_event=event)
+        asaas_payments.verify_payment(order.consultation, allow_pending=True,
+                                     expected_event=event, source='webhook')
         AsaasSandboxEvent.objects.get_or_create(event_id=event_id, defaults={"payment": order})
         return Response({"received": True})

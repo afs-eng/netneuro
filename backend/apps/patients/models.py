@@ -331,6 +331,10 @@ class AsaasSandboxPayment(models.Model):
     first_received_at = models.DateTimeField(null=True, editable=False)
     creation_rejected = models.BooleanField(default=False, editable=False)
     financial_status = models.CharField(max_length=20, default="pending", editable=False)
+    check_attempts = models.PositiveIntegerField(default=0, editable=False)
+    last_checked_at = models.DateTimeField(null=True, editable=False)
+    last_check_result = models.CharField(max_length=20, default="", editable=False)
+    last_check_source = models.CharField(max_length=20, default="", editable=False)
 
 
 class AsaasSandboxEvent(models.Model):

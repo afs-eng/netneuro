@@ -110,6 +110,14 @@ pedidos de reembolso, ausências e outras pendências. Somente leitura, com perm
 Requer `patients/0009_consultation_queue_permission`; não executa reembolsos nem
 confirma pagamentos manualmente. [Contrato e limites](docs/consultations.md#fila-operacional-da-gestão--implementação-local).
 
+Rastreabilidade Pix implementada localmente: última verificação, origem e contador
+de tentativas; criação incerta e falhas técnicas aparecem na fila de gestão.
+O comando de conciliação distingue pagamentos aguardando, recebidos, em análise,
+estornados e falhas, com retomada por `--retry-failures`. Requer migração
+`patients/0012_asaas_verification_tracking`, ainda não aplicada a bancos persistentes.
+Não instala agendamento, resolve alertas ou valida o webhook hospedado.
+[Uso, testes e limites](docs/asaas.md#rastreabilidade-e-retomada-da-conciliação--26122026).
+
 ### 3. Frontend
 
 Na raiz, em outro terminal:

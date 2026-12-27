@@ -12,6 +12,7 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .asaas_payments import CHECK_FAILURES
 from .models import Consultation, ConsultationEvent, PaymentReceipt
 from .serializers import StrictInputSerializer
 
@@ -25,6 +26,8 @@ FIELDS = (
     'id', 'patient_ref', 'professional_ref', 'starts_at', 'ends_at', 'expires_at', 'status',
     'payment_status', 'needs_review', 'receipt_review', 'category', 'amount_cents', 'currency',
     'revision', 'created_at', 'asaas_financial_status',
+    'asaas_last_checked_at', 'asaas_last_check_result', 'asaas_last_check_source',
+    'asaas_check_attempts', 'asaas_pending_reason',
 )
 
 
@@ -49,14 +52,20 @@ class DetailQuery(StrictInputSerializer):
 
 def pending_rows():
     review = PaymentReceipt.objects.filter(consultation_id=OuterRef('pk'), result='review')
+    uncertain = Q(asaassandboxpayment__payment_id__isnull=True,
+                  asaassandboxpayment__creation_rejected=False,
+                  asaassandboxpayment__isnull=False)
+    check_failure = Q(asaassandboxpayment__last_check_result__in=CHECK_FAILURES)
     return Consultation.objects.annotate(receipt_review=Exists(review)).filter(
         Q(needs_review=True) | Q(receipt_review=True)
         | Q(payment_status__in=['review', 'refund_requested'])
-        | Q(status__in=['patient_absent', 'professional_absent']),
+        | Q(status__in=['patient_absent', 'professional_absent'])
+        | uncertain | check_failure,
     ).annotate(
         category=Case(
             When(Q(payment_status='review') | Q(receipt_review=True)
-                 | Q(asaassandboxpayment__financial_status__in=['review', 'refunded']),
+                  | Q(asaassandboxpayment__financial_status__in=['review', 'refunded'])
+                  | uncertain | check_failure,
                  then=Value('payment_review')),
             When(payment_status='refund_requested', then=Value('refund_requested')),
             When(status__in=['patient_absent', 'professional_absent'], then=Value('absence')),
@@ -68,6 +77,15 @@ def pending_rows():
                                   then='relationship__professional_id'),
                                default='direct_professional_id'),
         asaas_financial_status=F('asaassandboxpayment__financial_status'),
+        asaas_last_checked_at=F('asaassandboxpayment__last_checked_at'),
+        asaas_last_check_result=F('asaassandboxpayment__last_check_result'),
+        asaas_last_check_source=F('asaassandboxpayment__last_check_source'),
+        asaas_check_attempts=F('asaassandboxpayment__check_attempts'),
+        asaas_pending_reason=Case(
+            When(check_failure, then=F('asaassandboxpayment__last_check_result')),
+            When(uncertain, then=Value('uncertain')),
+            default=Value(''),
+        ),
     ).order_by('created_at', 'pk')
 
 

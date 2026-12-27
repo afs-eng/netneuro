@@ -1,8 +1,44 @@
 # Ponto de retomada — NetNeuro
 
-Atualizado em 20/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
+Atualizado em 26/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
 
 ## Objetivo ativo
+
+### Pix — rastreabilidade, retomada de falhas e gestão (26/12/2026)
+
+Após a verificação abaixo, usuário autorizou somente commit local desta entrega.
+Destino remoto esclarecido pelo operador: `bd-netneuro`, no Render. Ele acredita
+que exista backup automático; existência, atualidade e restauração não foram
+conferidas nesta sessão. Sem push, deploy ou migração persistente executados.
+A migração remota depende de confirmar a recuperação e coordenar a nova versão;
+não aplicar isoladamente mantendo escritores antigos. Confira o Git para o commit.
+
+Plano local aprovado pelo usuário em três etapas, sem publicação. Implementados:
+contador de verificações iniciadas, data/resultado/origem da última verificação,
+categorias de conciliação e `--retry-failures` para recuperar falhas começando em
+`--after-id 0`, mesmo após avanço da varredura normal. Criação incerta e falhas
+técnicas visíveis em `/gestao/consultas`, com permissão anterior e somente leitura.
+Não altera pagamentos por decisão humana nem libera alertas financeiros. PayPal,
+histórico, proteção contra nova cobrança após timeout e bloqueios clínicos preservados.
+
+Migração aditiva `patients/0012_asaas_verification_tracking` gerada pelo Django,
+aplicada somente nos bancos descartáveis. Nenhum banco persistente alterado.
+330 testes PostgreSQL aprovados, inclusive concorrência entre webhook/manual/
+conciliação; SQLite 330 encontrados, 311 aprovados/19 pulados. Ruff e checagem de
+migrações aprovados. Contrato, critérios CA-01 a CA-05, limites do contador/último
+resultado e roteiro em `docs/asaas.md`. Não há histórico completo de tentativas.
+Lint/typecheck/build e 40 testes frontend aprovados (21 SSR/HTTP e 19 auxiliares).
+Playwright com API fictícia conferiu desktop 1440 e celular 390, lista/detalhe,
+motivos Pix, filtros, vazio, falhas e foco, sem overflow; cenário normal final sem
+erros de console. Não é E2E autônomo versionado. Autorrevisão, não independente.
+Serviços próprios de QA e PostgreSQL descartável encerrados. Sem chamada Asaas,
+acesso a segredos, commit, push, deploy ou subagentes.
+
+Pendentes: publicação/migração autorizadas e aceite externo do webhook sem usar
+Verificar Pix. Não há agendamento automático, resolução manual de alertas, devolução
+efetiva, notas ou repasses. Próximo passo não é implementar esses módulos por
+inferência: revisar este incremento e obter autorização específica para homologação.
+Git estava limpo no início desta tarefa; alterações abaixo são históricas.
 
 ### Workflow local de engenharia — 26/12/2026
 

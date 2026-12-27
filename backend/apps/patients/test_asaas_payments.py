@@ -1,9 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from io import StringIO
 from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.db import close_old_connections, connections
 from django.test import TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
@@ -304,6 +306,49 @@ class AsaasConcurrencyTests(TransactionTestCase):
         self.assertEqual(AsaasSandboxEvent.objects.count(), 1)
         self.assertEqual(PaymentReceipt.objects.count(), 1)
         self.assertEqual(row.events.filter(kind="payment_confirmed").count(), 1)
+
+    @skipUnlessDBFeature("has_select_for_update")
+    @override_settings(ASAAS_SANDBOX_WEBHOOK_TOKEN="synthetic-webhook-token-0123456789-abcd")
+    @patch("apps.patients.asaas_payments.AsaasSandboxClient")
+    def test_webhook_manual_and_reconciliation_share_one_receipt_and_track_attempts(self, mock):
+        row = Consultation.objects.get(pk=self.reserve().data['id'])
+        order = AsaasSandboxPayment.objects.create(
+            consultation=row, customer_id='cus_synthetic', due_date=timezone.localdate(),
+            payment_id='pay_synthetic1',
+        )
+        mock.return_value.get_payment.return_value = self.payment(row, status='RECEIVED')
+        barrier = Barrier(3)
+
+        def check(kind):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                client = APIClient()
+                if kind == 'webhook':
+                    return client.post('/api/v1/payments/asaas/sandbox/webhook/', {
+                        'id': 'evt_three_sources', 'event': 'PAYMENT_RECEIVED',
+                        'payment': {'id': 'pay_synthetic1'},
+                    }, format='json',
+                        HTTP_ASAAS_ACCESS_TOKEN='synthetic-webhook-token-0123456789-abcd',
+                    ).status_code
+                if kind == 'manual':
+                    client.force_authenticate(self.user)
+                    return client.post(f'{self.url}{row.pk}/asaas-verify-payment/', {}).status_code
+                call_command('reconcile_asaas_sandbox', stdout=StringIO())
+                return 200
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            self.assertEqual(list(pool.map(check, ('webhook', 'manual', 'reconciliation'))),
+                             [200, 200, 200])
+        order.refresh_from_db()
+        self.assertEqual(order.check_attempts, 3)
+        self.assertEqual(order.last_check_result, 'received')
+        self.assertEqual(PaymentReceipt.objects.count(), 1)
+        self.assertEqual(AsaasSandboxEvent.objects.count(), 1)
+        self.assertEqual(row.events.filter(kind='payment_confirmed').count(), 1)
+        mock.return_value.create_pix_payment.assert_not_called()
 
 
 @override_settings(

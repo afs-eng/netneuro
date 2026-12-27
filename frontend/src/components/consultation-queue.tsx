@@ -15,6 +15,12 @@ type Consultation = {
   starts_at: string; ends_at: string; expires_at: string; created_at: string
   status: string; payment_status: string; needs_review: boolean; receipt_review: boolean
   amount_cents: number; currency: string; revision: number
+  asaas_financial_status?: string | null
+  asaas_pending_reason?: string
+  asaas_last_checked_at?: string | null
+  asaas_last_check_result?: string | null
+  asaas_last_check_source?: string | null
+  asaas_check_attempts?: number | null
 }
 type Queue = Page & { counts: Record<Category, number>; bookings_enabled: boolean; results: Consultation[] }
 type Detail = Consultation & {
@@ -40,6 +46,17 @@ const events: Record<string, string> = {
   rescheduled_from: 'Horário anterior à remarcação', reschedule: 'Consulta remarcada', cancel: 'Consulta cancelada',
   late_cancellation_requested: 'Cancelamento tardio solicitado', completed: 'Realização registrada',
   patient_absent: 'Ausência do paciente', professional_absent: 'Ausência da profissional',
+  asaas_review: 'Pix encaminhado à análise', asaas_refunded: 'Estorno Pix identificado',
+}
+const pixChecks: Record<string, string> = {
+  pending: 'Aguardando pagamento — não é falha', received: 'Recebimento verificado',
+  review: 'Recebimento em análise', refunded: 'Estorno identificado — histórico preservado',
+  uncertain: 'Criação sem confirmação única — não gerar outra cobrança',
+  unavailable: 'Verificação indisponível — requer nova tentativa de conciliação',
+  divergent: 'Dados da cobrança divergentes — requer conciliação',
+}
+const pixSources: Record<string, string> = {
+  manual: 'Verificação pelo paciente', webhook: 'Webhook', reconciliation: 'Conciliação operacional',
 }
 const panel = 'min-w-0 rounded-xl border border-border bg-white p-5'
 const field = 'mt-1 block min-h-11 w-full rounded-md border border-input bg-white px-3 py-2 text-base'
@@ -73,6 +90,13 @@ function Summary({ row }: { row: Consultation }) {
     <div><dt className="text-muted-foreground">Valor contratado</dt><dd>{money(row.amount_cents, row.currency)}</dd></div>
     {row.receipt_review && <div><dt className="text-muted-foreground">Recebimentos</dt><dd>Existe recebimento em análise</dd></div>}
     {row.needs_review && <div><dt className="text-muted-foreground">Sinalização operacional</dt><dd>Análise solicitada</dd></div>}
+    {row.asaas_financial_status && <>
+      <div><dt className="text-muted-foreground">Pix · situação financeira</dt><dd>{row.asaas_financial_status === 'pending' ? 'Sem recebimento verificado' : pixChecks[row.asaas_financial_status] || 'Situação não reconhecida'}</dd></div>
+      {row.asaas_pending_reason && <div><dt className="text-muted-foreground">Pix · motivo da pendência técnica</dt><dd>{pixChecks[row.asaas_pending_reason] || 'Requer conciliação'}</dd></div>}
+      <div><dt className="text-muted-foreground">Pix · última verificação concluída</dt><dd>{row.asaas_last_checked_at ? date(row.asaas_last_checked_at) : 'Nenhuma verificação registrada'}</dd></div>
+      {row.asaas_last_check_result && <div><dt className="text-muted-foreground">Pix · resultado da verificação</dt><dd>{pixChecks[row.asaas_last_check_result] || 'Resultado não reconhecido'}</dd></div>}
+      <div><dt className="text-muted-foreground">Pix · tentativas iniciadas</dt><dd>{row.asaas_check_attempts ?? 0}{row.asaas_last_check_source ? ` · ${pixSources[row.asaas_last_check_source] || 'Origem não reconhecida'}` : ''}</dd></div>
+    </>}
   </dl>
 }
 
@@ -120,6 +144,7 @@ export function ConsultationQueuePanel() {
       <p><strong>Somente consulta.</strong> Este painel não confirma pagamentos, não executa reembolsos e não altera consultas ou prontuários.</p>
       <p>Reembolso solicitado não significa dinheiro devolvido. Ausência registrada não decide cobrança ou repasse. Os pagamentos integrados continuam exclusivamente Sandbox.</p>
       <p>Exibe somente consultas sinalizadas com pendências, sem nomes de pacientes, contatos ou conteúdo clínico. Horários de Brasília.</p>
+      <p>Falha técnica no Pix não significa estorno nem desfaz um recebimento. Criação sem confirmação exige conciliação, nunca nova cobrança. Aguardar pagamento, sem outra pendência, não inclui a consulta nesta fila.</p>
     </div>
     <div className="flex flex-wrap gap-3">
       {selected !== null && <Button variant="outline" onClick={() => select(null)}>← Voltar à fila</Button>}

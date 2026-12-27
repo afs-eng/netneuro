@@ -139,6 +139,16 @@ não são resolvidos por suposição.
 
 ## Fila operacional da gestão — implementação local
 
+Atualização de 26/12/2026: a fila também inclui criação Pix sem confirmação única
+e falhas técnicas da última verificação (`uncertain`, `divergent`, `unavailable`).
+São classificadas em `payment_review`, sem alterar sinalizadores financeiros ou
+recibos. A listagem/detalhe mostram `asaas_pending_reason`,
+`asaas_last_checked_at`, `asaas_last_check_result`, `asaas_last_check_source` e
+`asaas_check_attempts`. Aguardar pagamento, sem outra pendência, não basta para
+entrar. Uma falha técnica não implica estorno nem resolução administrativa.
+Permissão, projeção restrita e acesso somente leitura preservados. Requer migração
+`patients/0012`; [contrato e retomada](asaas.md#rastreabilidade-e-retomada-da-conciliação--26122026).
+
 `/gestao/consultas` compartilha navegação e login/logout com revisão profissional e
 monitor de e-mails. A API exige conta ativa, `is_staff` e permissão própria
 `patients.view_consultation_queue` (superusuário ativo também passa). Permissões de
