@@ -11,6 +11,7 @@ import {
   blockCalendarDay, restoreCalendarDay, type CalendarSchedule, type CalendarScope,
 } from '@/lib/professional-calendar'
 import { ProfessionalCalendarBoard, type CalendarEdit } from '@/components/professional-calendar-board'
+import { ProfessionalAvailabilityPreview } from '@/components/professional-availability-preview'
 import styles from './professional-calendar.module.css'
 
 const weekdays = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo']
@@ -19,7 +20,9 @@ const dayFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: '
 const shortFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'short' })
 const asDate = (date: string) => new Date(`${date}T12:00:00Z`)
 
-export function ProfessionalAvailabilityEditor({ suspended }: { suspended: boolean }) {
+export function ProfessionalAvailabilityEditor({ suspended, professionalId, preferencesRevision }: {
+  suspended: boolean; professionalId: number; preferencesRevision: number
+}) {
   const [schedule, setSchedule] = useState<CalendarSchedule | null>(null)
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
@@ -137,7 +140,7 @@ export function ProfessionalAvailabilityEditor({ suspended }: { suspended: boole
       : !schedule ? <div role="status" className={styles.loading}>Carregando sua agenda…</div>
         : <>
           {error && !editing && <p role="alert" className={styles.error}>{error}</p>}
-          {message && <p role="status" className={styles.success}>{message}</p>}
+          {message && <p role="status" className={styles.success}>{message} Confira abaixo os horários realmente oferecidos ao paciente.</p>}
           {conflict && <div role="alert" className={styles.feedback}><p>A agenda mudou em outra sessão. Anote seus campos e recarregue para editar a versão atual.</p><ReloadButton /></div>}
           <div className={styles.layout}>
             <aside className={styles.sidebar} aria-label="Navegação e resumo da agenda">
@@ -166,9 +169,10 @@ export function ProfessionalAvailabilityEditor({ suspended }: { suspended: boole
             <div className={styles.summaryWindows}>{selected?.windows.length ? selected.windows.map((window, index) => <Button key={index} variant="outline" disabled={disabled} onClick={() => openEditor({ date: selectedDate, scope: selected.exceptional ? 'date' : 'weekly', index, ...window })}>{window.start} – {window.end}</Button>) : <span>Sem faixas neste dia.</span>}</div>
             <div className={styles.summaryActions}>{selected?.exceptional && <Button variant="link" disabled={disabled} onClick={() => void persist(restoreCalendarDay(schedule, selectedDate), 'Exceção removida. Este dia voltou a seguir a rotina semanal.')}>Restaurar rotina</Button>}<Button variant="link" disabled={disabled || (selected?.exceptional && !selected.windows.length)} onClick={() => void persist(blockCalendarDay(schedule, selectedDate), 'Dia bloqueado. A rotina das outras datas foi preservada.')}>Bloquear este dia</Button></div>
           </div>
+          <ProfessionalAvailabilityPreview professionalId={professionalId} date={selectedDate} scheduleRevision={schedule.revision} preferencesRevision={preferencesRevision} />
           {schedule.exceptions.length > 0 && <label className={styles.exceptionsSelect}>Dias com exceção ({schedule.exceptions.length})<select value="" onChange={event => { if (event.target.value) selectDate(event.target.value) }}><option value="">Ir para um dia especial ou bloqueado</option>{schedule.exceptions.map(item => <option key={item.date} value={item.date}>{item.date.split('-').reverse().join('/')} — {item.windows.length ? 'dia especial' : 'bloqueado'}</option>)}</select></label>}
         </>}
-    <p id="availability-help" className={styles.footnote}>Esta agenda configura disponibilidade, não consultas confirmadas. Reservas de pacientes ainda estão em implantação. A publicação dos horários depende do perfil aprovado e das preferências de duração e intervalo.</p>
+    <p id="availability-help" className={styles.footnote}>Esta agenda configura faixas, não consultas confirmadas. A publicação dos horários depende do perfil aprovado, de consulta e intervalo caberem na faixa e de não haver ocupação. Confira a prévia do paciente após salvar.</p>
     <dialog ref={dialog} aria-labelledby="calendar-dialog-title" aria-describedby="calendar-dialog-help" className={styles.dialog}
       onKeyDown={event => {
         if (event.key !== 'Tab') return

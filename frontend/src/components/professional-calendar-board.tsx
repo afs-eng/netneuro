@@ -48,7 +48,7 @@ export function ProfessionalCalendarBoard({ schedule, dates, selectedDate, today
           style={{ top: (minutes(window.start) - firstHour * 60) / 60 * 56, height: Math.max(24, (minutes(window.end) - minutes(window.start)) / 60 * 56 - 2) }}
           aria-label={`Editar ${day.exceptional ? 'dia especial' : 'rotina semanal'} de ${dateFormat.format(new Date(`${day.date}T12:00:00Z`))}, ${window.start} a ${window.end}`}
           onClick={() => onEdit({ date: day.date, scope: day.exceptional ? 'date' : 'weekly', index, ...window })}>
-          <strong>Disponível</strong><span>{window.start} – {window.end}</span><small>{day.exceptional ? 'Só nesta data' : 'Repete toda semana'}</small>
+          <strong>Faixa configurada</strong><span>{window.start} – {window.end}</span><small>{day.exceptional ? 'Só nesta data' : 'Repete toda semana'}</small>
         </button>)}
       </div>)}
     </div>

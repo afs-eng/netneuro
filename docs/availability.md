@@ -1,5 +1,50 @@
 # Disponibilidade semanal e exceções
 
+## Correção local da indicação na agenda — 28/12/2026
+
+Relato: faixa salva no dia escolhido pela profissional, mas dia sem horários no
+catálogo. Reproduzido com dados sintéticos: faixas isoladas 18–19 e 21–22, consulta
+de 60 min e intervalo de 15 min. A gravação está correta, mas nenhuma faixa comporta
+os 75 min exigidos. Mesmo a duração mínima de 50 min requer 65 min com o intervalo
+mínimo de 15 min. Horário já passado também não é oferecido.
+
+Correção de interface: blocos agora dizem **Faixa configurada**, não “Disponível”.
+A seção **O que o paciente vê** em `/profissional/agenda` consulta a mesma API
+pública do catálogo para a data selecionada, sem calcular vagas no navegador.
+Mostra horários publicados, configuração de duração/intervalo, ausência de vagas,
+perfil não publicado ou erro de consulta, sem fallback. Atualiza após salvar faixas,
+salvar preferências e pelo botão de atualização. Troca de data/versão descarta a
+prévia anterior e cancela a requisição obsoleta. Datas passadas e além dos 90 dias
+são diferenciadas. Não é atualização automática entre abas nem promessa de reserva.
+
+Não mudam regras comerciais, intervalo final, dados salvos, API ou migrações.
+Exemplo: para oferecer consulta de 60 min às 21h, a faixa deve ir até **22h15**
+quando o intervalo é de 15 min; o paciente verá **21h–22h**. A profissional precisa
+ajustar explicitamente a faixa; nada é estendido automaticamente.
+
+Verificação local: nova regressão de API salva as faixas curtas, confirma ausência
+de slots e depois publica somente a faixa estendida. Três guardas estáticas de
+frontend falharam antes da correção e passaram depois; não são testes de interação.
+Suíte frontend: 48 aprovados. Backend: 384 aprovados em PostgreSQL descartável;
+SQLite 363 aprovados/21 pulados. Ruff, migrações sem divergência, lint, typecheck,
+build e diff-check aprovados. Sem cobertura percentual medida ou revisão independente.
+
+Playwright com backend local e dados fictícios: desktop 1440/celular 390 sem
+overflow; faixa 21–22 sem publicação, edição para 21–22h15 publica 21–22; mudança
+de duração para 50 min atualiza a prévia para 21–21h50 sem recarregar a página.
+Calendário público confirmou o mesmo horário. Botão de atualização acionado também
+por teclado; capturas locais inspecionadas. Único erro de console no fluxo final:
+403 esperado da sessão anônima antes do login. Não houve acesso à conta do relato,
+API remota, commit/push ou deploy.
+
+Autoavaliação (4/5 em cada eixo; média 4,0): precisão apoiada em API/navegador,
+mas sem revisão independente; completude limitada ao defeito de indicação e prévia,
+sem aceite hospedado; clareza distingue faixa/vaga, mas não detalha cada ocupação;
+acionabilidade comprovada no exemplo, publicação ainda pelo operador; concisão
+preserva o editor e concentra a conferência em um componente. Melhorias seguintes:
+aceite hospedado e testes automatizados de componente além dos guardas estáticos.
+A avaliação do operador sobre a experiência ainda está pendente.
+
 ## Entrega implementada
 
 - A profissional escolhe a duração (50–60 minutos) e o intervalo (15–30 minutos).
@@ -49,13 +94,13 @@ Mesmas regras de publicação do perfil: aprovação, CRP administrativamente co
 - Respostas da agenda usam `no-store`. A atualização ocorre ao consultar/recargar a página, **não por push em tempo real**.
 - Falha da API é apresentada separadamente de agenda sem horários; não há fallback fictício.
 
-## Limites e próxima etapa
+## Histórico: limites da primeira entrega
 
 Esta entrega **não registra consultas nem efetua reservas**. Os horários são disponibilidade calculada, não promessa de vaga garantida. O bloqueio de um dia é uma exceção de disponibilidade, não um atendimento marcado.
 
 A próxima etapa deverá introduzir reservas com exclusão de sobreposição no PostgreSQL, incluindo o intervalo, e verificar disponibilidade novamente no momento da operação. Também deverá tratar expiração, autorização paciente-profissional e idempotência. Pagamento e confirmação dependem de integração posterior. Alterações de disponibilidade não podem cancelar nem deslocar atendimentos já confirmados; a proteção desses atendimentos deverá fazer parte da implementação de reservas. Nenhum calendário financeiro foi presumido.
 
-## Verificação
+## Histórico: verificação da primeira entrega
 
 Testes de API cobrem regras semanais, exceções, restauração da rotina, limites, fusão de faixas adjacentes, horários passados, horário de Brasília, recálculo após mudança de preferências, permissões, CSRF, edição obsoleta e duas primeiras configurações simultâneas (PostgreSQL). Testes HTTP/SSR com API fictícia local cobrem renderização da agenda, mudança de data, ausência de cookies encaminhados e estados vazio, inválido e indisponível.
 

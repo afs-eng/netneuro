@@ -36,6 +36,7 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
   const [profile, setProfile] = useState<OwnProfile | null>(null)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(false)
+  const [preferencesRevision, setPreferencesRevision] = useState(0)
   const [message, setMessage] = useState('')
   const editButton = useRef<HTMLButtonElement>(null)
   const NavigationLink = section === 'records' ? 'a' : Link
@@ -98,10 +99,10 @@ export function ProfessionalWorkspace({ section = 'overview', relationshipId, on
     </section>}
     {section === 'agenda' && <div id="minha-agenda">
       <h3 className="mb-4 text-xl font-semibold">Minha agenda de disponibilidade</h3>
-      <ProfessionalAvailabilityEditor suspended={profile.review_status === 'suspended'} />
+      <ProfessionalAvailabilityEditor suspended={profile.review_status === 'suspended'} professionalId={profile.id} preferencesRevision={preferencesRevision} />
       <details className="mt-4 mb-8 rounded-xl border border-border px-5">
         <summary className="min-h-14 py-4 text-sm font-semibold">Duração dos atendimentos e intervalo</summary>
-        <div className="pb-6"><ProfessionalSchedulingPreferences suspended={profile.review_status === 'suspended'} /></div>
+        <div className="pb-6"><ProfessionalSchedulingPreferences suspended={profile.review_status === 'suspended'} onSaved={() => setPreferencesRevision(value => value + 1)} /></div>
       </details>
     </div>}
     {section === 'review' && <section id="situacao" aria-labelledby="review-title" className="rounded-xl bg-secondary/70 p-5">

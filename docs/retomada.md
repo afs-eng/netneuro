@@ -4,6 +4,30 @@ Atualizado em 27/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Agenda: faixa salva sem horário público — correção local
+
+Usuário relatou dia 27 sem vagas apesar de faixas 18–19 e 21–22 salvas.
+Reprodução sintética confirmou: janelas de 60 min não comportam consulta + intervalo
+final (mínimo atual 65 min; no teste 60+15=75). Não foi identificado erro de fuso
+ou de persistência nesse cenário. A UI chamava toda faixa de “Disponível”.
+
+Blocos agora dizem “Faixa configurada”; nova prévia por data na agenda profissional
+consulta a API pública real, mostra duração/intervalo e horários efetivos ou mensagem
+de ausência/erro. Atualiza após faixas/preferências ou botão, sem duplicar cálculo
+de slots nem alterar regras. Exemplo 21–22h15 publica consulta 21–22 com intervalo
+de 15 min. Nenhuma faixa do ambiente hospedado foi alterada pelo agente.
+
+Evidências em `docs/availability.md`: 384 testes PostgreSQL aprovados, SQLite
+363 aprovados/21 pulados, 48 testes frontend aprovados, Ruff/migrações/lint/tipos/
+build/diff-check aprovados. Playwright local desktop/celular confirmou edição,
+prévia atualizada e igualdade com catálogo público, sem overflow. Guardas frontend
+são estáticos; interação verificada pelo navegador, sem cobertura percentual.
+Sem novas dependências, migrações, commit/push/deploy ou acesso remoto nesta correção.
+
+Antes deste pedido, usuário informou push; log fornecido confirma build do backend
+`6694c03` e aplicação de `patients/0014` no Render, não início Live nem frontend
+atualizado. O histórico abaixo descreve o estado anterior a essa evidência.
+
 ### Conclusão auditável e remuneração — incremento local implementado
 
 Usuário autorizou seguir em ordem recomendada e confirmou término declarado pela

@@ -11,7 +11,7 @@ type Preferences = {
   revision: number
 }
 
-export function ProfessionalSchedulingPreferences({ suspended }: { suspended: boolean }) {
+export function ProfessionalSchedulingPreferences({ suspended, onSaved }: { suspended: boolean; onSaved?: () => void }) {
   const [preferences, setPreferences] = useState<Preferences | null>(null)
   const [duration, setDuration] = useState('')
   const [interval, setInterval] = useState('')
@@ -65,7 +65,8 @@ export function ProfessionalSchedulingPreferences({ suspended }: { suspended: bo
       const updated: Preferences = await response.json()
       if (!controller.signal.aborted) {
         setPreferences(updated)
-        setMessage('Preferências de agenda salvas. Os horários publicados serão recalculados conforme sua disponibilidade. Reservas ainda não estão liberadas.')
+        setMessage('Preferências de agenda salvas. Confira a prévia do paciente: consulta e intervalo final precisam caber nas faixas configuradas.')
+        onSaved?.()
       }
     } catch (error) {
       if (!controller.signal.aborted) setSaveError(error instanceof Error && !(error instanceof TypeError)

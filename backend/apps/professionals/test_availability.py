@@ -126,6 +126,24 @@ class AvailabilityTests(APITestCase):
         self.assertEqual(self.save(data).status_code, 200)
         self.assertEqual(self.slots(), [])
 
+    def test_saved_one_hour_exception_is_not_a_published_slot_until_break_also_fits(self):
+        data = configuration() | {'exceptions': [{
+            'date': '2030-01-07', 'windows': [
+                {'start': '18:00', 'end': '19:00'},
+                {'start': '21:00', 'end': '22:00'},
+            ],
+        }]}
+        self.assertEqual(self.save(data).status_code, 200)
+        self.assertEqual(self.client.get(self.private).data['exceptions'], data['exceptions'])
+        self.assertEqual(self.slots(), [])
+        data['revision'] = 1
+        data['exceptions'][0]['windows'][1]['end'] = '22:15'
+        self.assertEqual(self.save(data).status_code, 200)
+        self.assertEqual(self.slots(), [{
+            'starts_at': '2030-01-07T21:00:00-03:00',
+            'ends_at': '2030-01-07T22:00:00-03:00',
+        }])
+
     def test_preferences_changes_recalculate_without_changing_availability_revision(self):
         self.save()
         prefs = SchedulingPreferences.objects.get(professional=self.profile)
