@@ -7,7 +7,7 @@ from .payout_calendar import FIRST_CYCLE_START, cycle_for_completion
 def record_entry(completion, consultation, professional):
     """Chamado dentro da transação com profissional/consulta bloqueadas.
 
-    Fechamento futuro deve bloquear a mesma profissional antes de encerrar período.
+    O fechamento bloqueia a mesma profissional antes de encerrar o período.
     Alertas posteriores devem ser revalidados na liberação, nunca só neste snapshot.
     """
     period, reason = None, ''

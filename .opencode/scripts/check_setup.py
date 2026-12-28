@@ -10,6 +10,7 @@ SKILLS = (
     "netneuro-django-api",
     "netneuro-nextjs",
     "netneuro-ui",
+    "netneuro-layout",
     "netneuro-testing",
     "netneuro-security",
     "netneuro-payments",

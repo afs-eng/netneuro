@@ -4,6 +4,63 @@ Atualizado em 27/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Fechamento mensal manual e extrato — implementados localmente
+
+Usuário autorizou fechamento/extrato e confirmou: gestão com permissão específica
+inicia o fechamento; pendências ficam separadas no ciclo original. Implementados
+`RemunerationClosure`/`RemunerationClosingItem`, migração Django `patients/0015`,
+serviço transacional e APIs. Fechamento somente **após** o corte inclusivo das 17h;
+revalida revisão da consulta, pagamento/recibos e alertas Asaas; comparação da prévia
+impede fechar valores/composição diferentes dos conferidos. Retry não duplica.
+Locks compartilhados com os escritores existentes, snapshot de valores e autoria,
+sem edição/reabertura e sem reescrever histórico por registro ou alerta posterior.
+
+Gestão em `/gestao/financeiro`: conta ativa/staff +
+`patients.view_remuneration_finance`; fechar exige também
+`patients.close_remuneration_period`. Migração não concede essas permissões
+automaticamente; atribuição administrativa continua necessária. Profissional ativa
+em `/profissional/financeiro` vê somente seu extrato, inclusive com perfil suspenso,
+sem ações de gestão ou autoria do gestor. Itens expõem só referência de consulta,
+datas/valor/motivos, sem dados clínicos ou identificação de pacientes. Paginação de
+25 itens com totais globais; lançamentos anteriores a 2027 aparecem sem ciclo.
+
+**Verificação final:** 400 testes PostgreSQL aprovados; SQLite 377 aprovados e 23
+pulados; 51 testes frontend aprovados. Ruff, migrações sem divergência, lint,
+typecheck e build aprovados. RED inicial de fechamento observado com modelos e
+endpoints ausentes. Inclui R$ 840 para 21 atendimentos, separação de pendências,
+permissões/CSRF, prévia divergente, rollback, snapshot único, concorrência de dois
+fechamentos e de conclusão com fechamento, histórico versus alertas/tardios,
+paginação e lançamento sem ciclo. Sem cobertura percentual ou revisão independente.
+
+Playwright local com dados fictícios: gestão confirma por checkbox/teclado e fecha
+R$ 840 com R$ 40 separados; profissional vê o mesmo histórico sem permissão de
+fechar; novos registros tardios e alerta posterior preservam snapshot e atualizam
+conferência atual; paginação 25+2 e revisão sem ciclo verificadas. Desktop 1440 e
+celular 390 sem overflow; screenshots inspecionadas. Relógio de QA externo ao projeto
+fixado em 20/01/2027 às 18h, exclusivamente no banco descartável. Nenhuma consulta
+ao provedor, dado real ou banco hospedado. Logs/capturas locais em `/tmp/opencode`
+e `.opencode/artifacts/playwright/`; não são dependências da aplicação.
+
+Próximo incremento: recebimento privado/revisão de notas fiscais, com escopo e
+orientação contábil antes de emitir sobre o demonstrativo. Cadastro de beneficiário,
+transferências e regularização de notas tardias/rejeitadas, dias não úteis e ajustes
+continuam pendentes. **Nenhum valor liberado ou repasse realizado.** Sem backfill,
+novas dependências, commit/push/deploy ou migração remota. Antes de publicar: confirmar
+backup/restauração, revisar/aplicar `0015` no backend e depois atualizar frontend.
+Contrato, endpoints, critérios e limites em `docs/repasses.md`.
+
+Autorrevisão da entrega (não certificação): precisão 4/5 (400 testes PostgreSQL,
+sem revisão independente), completude 4/5 (escopo e concorrência cobertos, sem
+cobertura percentual), clareza 4/5 (histórico/atual separados, aceite do operador
+pendente), acionabilidade 4/5 (rotas/permissões/migração documentadas, aceite hospedado
+pendente), concisão 4/5 (componente compartilhado e serviço separado, histórico
+documental extenso). Média 4,0/5. Melhorias prioritárias: revisão independente,
+testes automatizados de interação frontend e aceite hospedado pelo operador. A
+avaliação do operador ainda não foi coletada; não presumir concordância com as notas.
+
+As seções abaixo são histórico de entregas anteriores, não pendências atuais de
+fechamento/extrato nem autorização para executar os próximos incrementos.
+
 ### Agenda: faixa salva sem horário público — correção local
 
 Usuário relatou dia 27 sem vagas apesar de faixas 18–19 e 21–22 salvas.

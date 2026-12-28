@@ -19,6 +19,7 @@ Não foram instalados pacotes externos, plugins ou agentes autônomos. A skill d
 | `netneuro-django-api` | Django, DRF, modelos, permissões e PostgreSQL |
 | `netneuro-nextjs` | Next.js, React, TypeScript e integração com a API |
 | `netneuro-ui` | Tailwind 4, shadcn, Radix e acessibilidade |
+| `netneuro-layout` | Briefing para IA de layout: funcionalidades, telas, jornadas, estados, identidade e limites por público |
 | `netneuro-testing` | Testes da API e exploração pelo navegador |
 | `netneuro-security` | Autenticação, arquivos, privacidade e dados clínicos |
 | `netneuro-payments` | Recebimentos, webhooks, notas e repasses |
@@ -55,6 +56,20 @@ Use @netneuro-testing para verificar o protótipo com dados fictícios.
 ```
 
 Nenhuma skill manda abrir subagentes automaticamente. Não configuramos um modelo novo nem alteramos sua assinatura ou consumo de modelos.
+
+### Briefing para uma IA de layout
+
+A skill de produto está em [netneuro-layout](../.opencode/skills/netneuro-layout/SKILL.md),
+acompanhada do [mapa funcional](../.opencode/skills/netneuro-layout/references/produto.md).
+Ela complementa as skills de UI e arquitetura de experiência: explica o que desenhar,
+para quem e com quais limites, sem criar um módulo ou alterar a identidade atual.
+Para uso em outra ferramenta, forneça os **dois arquivos** como briefing sanitizado;
+isso não autoriza enviar código proprietário, dados pessoais, segredos ou `aux/`.
+Sem acesso ao repositório, a proposta deve marcar o estado técnico como não verificado.
+
+Exemplo: `Use netneuro-layout para propor a área profissional em desktop e celular,
+preservando agenda, consultas e vínculos existentes. Separe funcionalidades futuras
+das disponíveis; entregue wireframes e estados, sem implementar nem publicar.`
 
 ## MCPs configurados
 

@@ -1,6 +1,7 @@
 type AuthAction = 'register' | 'login' | 'logout' | 'reset' | 'verify-email'
 type MutationPath = `/api/v1/auth/${AuthAction}/` | '/api/v1/me/professional/'
   | `/api/v1/management/reviews/${number}/`
+  | `/api/v1/management/remuneration/${number}/`
   | '/api/v1/me/profile/'
   | '/api/v1/me/payments/asaas/sandbox/customer/'
   | '/api/v1/me/professional/scheduling/'

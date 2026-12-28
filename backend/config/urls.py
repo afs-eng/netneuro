@@ -37,6 +37,12 @@ from apps.patients.record_views import (
     RecordAddendaView,
     RecordFinalizeView,
 )
+from apps.patients.remuneration_views import (
+    ManagementRemunerationDetail,
+    ManagementRemunerationList,
+    RemunerationDetail,
+    RemunerationList,
+)
 from apps.patients.views import GuardianView, MinorDetailView, MinorListCreateView
 from apps.professionals.reviews import ReviewDetail, ReviewQueue
 from apps.professionals.views import (
@@ -50,6 +56,11 @@ router = DefaultRouter()
 router.register("professionals", ProfessionalViewSet, basename="professional")
 
 urlpatterns = [
+    path('api/v1/management/remuneration/', ManagementRemunerationList.as_view()),
+    path('api/v1/management/remuneration/<int:pk>/', ManagementRemunerationDetail.as_view()),
+    path('api/v1/me/professional/remuneration/', RemunerationList.as_view()),
+    path('api/v1/me/professional/remuneration/unallocated/', RemunerationDetail.as_view()),
+    path('api/v1/me/professional/remuneration/<int:pk>/', RemunerationDetail.as_view()),
     path('api/v1/me/payments/asaas/sandbox/customer/', OwnAsaasCustomerView.as_view(),
          name='own-asaas-customer'),
     path("api/v1/payments/asaas/sandbox/webhook/", AsaasSandboxWebhookView.as_view(),

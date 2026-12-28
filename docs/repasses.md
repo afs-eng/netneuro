@@ -2,16 +2,123 @@
 
 ## Estado e escopo
 
-Regra comercial confirmada pelo usuário em 27/12/2026. Este documento registra o
-calendário e o procedimento para construir e homologar o financeiro. **Não há
-fechamento, recebimento/aprovação de notas ou transferência automática implementados
-por esta entrega.** Não executar pagamentos reais, emitir notas ou ativar produção
-com base apenas neste roteiro. Sandbox não comprova movimentação real.
+Regra comercial confirmada pelo usuário em 27/12/2026. **Fechamento mensal manual e
+extrato implementados localmente**, além do calendário, conclusão e lançamentos.
+Recebimento/aprovação de notas e transferências continuam **não implementados**.
+Não executar pagamentos reais, emitir notas ou ativar produção com base apenas neste
+roteiro. Sandbox não comprova movimentação real.
 
 **Implementado localmente:** cálculo do calendário, conclusão declarada auditável e
 lançamento único com valor histórico, integrado ao desfecho da consulta. A referência
 de período não é um fechamento; o lançamento provisório/de revisão não é saldo
-liberado. Requer migração `patients/0014`; sem aplicação ao banco hospedado.
+liberado. O fechamento exige também `patients/0015`; esta migração foi aplicada
+somente ao PostgreSQL descartável de QA, sem publicação ou migração remota pelo agente.
+O usuário havia fornecido evidência anterior de aplicação de `0014` no Render;
+isso não comprova homologação deste incremento.
+
+## Fechamento manual e extrato — contrato implementado
+
+Decisões confirmadas nesta etapa: **gestão com permissão específica** inicia o
+fechamento; pendências são **separadas no ciclo original**, não bloqueiam os itens
+sem impedimentos e não geram descontos, crédito em outro ciclo ou liberação.
+
+- Gestão: `/gestao/financeiro`. Consulta exige conta ativa, `is_staff` e
+  `patients.view_remuneration_finance`; fechar exige também
+  `patients.close_remuneration_period`. Permissões criadas pela migração, **não
+  atribuídas automaticamente** a funcionários ou profissionais. Conceder apenas à
+  equipe financeira autorizada pelo procedimento administrativo já existente.
+- Profissional: `/profissional/financeiro`. Conta ativa com papel profissional vê
+  somente o próprio extrato, inclusive pendências, histórico e lançamentos anteriores
+  a 2027 sem ciclo. Perfil pendente/suspenso não apaga acesso ao próprio histórico
+  financeiro; conta inativa não acessa. Não há ação de fechamento nessa área.
+- Não inclui nomes/CPF/contatos de pacientes, texto clínico ou identificadores PSP.
+  Os itens mostram referência da consulta, término declarado, momento do registro,
+  valor e motivos financeiros. A autoria da gestão aparece apenas à gestão.
+- Listas de períodos/itens têm páginas de 25; totais e confirmação contemplam todos
+  os itens do período, não apenas a página visível. Consultas usam `no-store`, sem
+  armazenamento em localStorage. Nenhum mês vazio é criado automaticamente.
+- O corte final é inclusivo: fechamento permitido **estritamente após** as 17h do
+  dia 20 de Brasília, nunca antes/exatamente no corte, mesmo pelo POST direto.
+- Antes de confirmar, a gestão confere os totais e marca uma confirmação explícita.
+  O POST compara a versão integral da prévia com os dados atuais sob lock; se algum
+  valor/composição/classificação/revisão mudou, retorna 409 e exige nova conferência.
+  A string `confirmation` não é credencial nem valor confiado ao cliente: os dados
+  e totais são recalculados no backend. Limite de 250 mil caracteres nesse campo;
+  excedê-lo bloqueia a operação, nunca trunca a composição.
+- Revalidação local: estado concluído/pago, `needs_review`, recibos em análise,
+  alerta Asaas de revisão/estorno e motivo já marcado no lançamento. Não consulta o
+  provedor nem afirma liquidação real. Remover um alerta não regulariza automaticamente
+  um lançamento já em revisão.
+- `RemunerationClosure` guarda autor, horário, quantidades e totais em centavos;
+  `RemunerationClosingItem` guarda cada lançamento, valor histórico e motivo separado.
+  Relações únicas impedem dois fechamentos por período/dois itens por lançamento;
+  FK protegida e constraints de motivos/valores complementam o serviço transacional.
+  Sem endpoint de edição, exclusão, reabertura, regularização ou Django Admin desses
+  modelos. Não é proteção contra alterações SQL de um administrador de banco.
+- Repetir o POST de período já fechado devolve o demonstrativo, sem novo registro.
+  Período antigo marcado fechado mas sem snapshot não é recriado por inferência:
+  operação retorna 409 e a tela explica a necessidade de revisão.
+- Locks: profissional → período → consultas ordenadas; conclusão e pagamentos já
+  bloqueiam a mesma profissional antes de alterar consultas. Fechamento não adquire
+  locks posteriores de paciente/vínculo. Falha em qualquer gravação desfaz o conjunto.
+- Registro após fechamento continua no período original com `late_recording`, fora
+  da composição congelada. Alertas posteriores aparecem na **conferência atual**,
+  sem reescrever o histórico. O extrato distingue esses dois retratos e informa que
+  não há valor liberado. Qualquer futura liberação precisa de nova revalidação.
+- Prazo da nota e previsão de pagamento são informativos, em Brasília; não há emissão,
+  upload/aprovação, beneficiário, transferência, baixa manual ou ajuste de dia não útil.
+
+### API autenticada
+
+| Método e caminho (`/api/v1/`) | Contrato |
+| --- | --- |
+| GET `management/remuneration/?page=1` | Períodos com lançamentos, profissional, calendário e snapshot se encerrado |
+| GET `management/remuneration/{id}/?page=1` | Itens paginados, totais atuais globais, histórico, autoria, `can_close`, `confirmation` enquanto aberto |
+| POST `management/remuneration/{id}/` | Somente `{ "confirmation": "prévia retornada pelo GET" }`; fechamento auditável ou retry idempotente; 403 sem permissão/CSRF, 409 antes do corte ou prévia divergente |
+| GET `me/professional/remuneration/?page=1` | Períodos próprios e resumo de lançamentos sem ciclo |
+| GET `me/professional/remuneration/{id}/?page=1` | Próprio extrato; outro titular recebe 404; sem autoria da gestão/ação de fechar |
+| GET `me/professional/remuneration/unallocated/?page=1` | Lançamentos próprios sem ciclo, apenas revisão e leitura |
+
+O detalhe contém `period`, `closure`, `current_totals`, `outside_closure_count`,
+`results`, paginação e `payment_state: "not_released"`. Cada item distingue
+`current_reason`, `closing_state` (`included`, `blocked`, `outside`), `closing_reason`
+e `closing_amount_cents`. `included` significa incluído na conferência, **não pago**.
+Datas retornam ISO com fuso; o frontend exibe Brasília e mantém datas civis do repasse.
+
+### Aceite e evidência local
+
+| ID | Critério | Evidência |
+| --- | --- | --- |
+| FEC-01 | Fechar após corte, com permissão financeira e confirmação explícita | API, permissão separada, CSRF, antes/exatamente no corte e navegador |
+| FEC-02 | Valor histórico, quantidades e itens preservados; exemplo 21 × 40 = 840 | API, constraints e comparação do snapshot |
+| FEC-03 | Alertas surgidos após lançamento ficam separados antes de fechar | Recibo em revisão, alerta Asaas e consulta em revisão; prévia divergente retorna 409 |
+| FEC-04 | Retry, concorrência e rollback não duplicam nem perdem itens | Dois fechamentos simultâneos; conclusão concorrente resulta em nova prévia ou lançamento tardio no ciclo original; rollback completo |
+| EXT-01 | Só titular/financeiro autorizado lê; dados mínimos e sem cache | Anônimo, paciente, outra profissional, funcionário sem permissão, conta inativa, perfil suspenso próprio, 404 entre titulares |
+| EXT-02 | Histórico fechado não muda com alerta posterior ou registro tardio | API e navegador com totais históricos distintos dos atuais; pendências fora do snapshot |
+| EXT-03 | Paginação não limita totais; sem ciclo não é valor liberado | API com 26 itens; navegador com 27 itens, duas páginas e lançamento sem ciclo |
+
+Testes em `test_remuneration_closing.py` iniciaram RED (endpoints/modelos ausentes).
+QA usa PostgreSQL 17 descartável em loopback, configuração baseada em
+`config.test_settings`, PSPs e envio de e-mail desativados, sem `.env` ou credenciais
+reais. Migração gerada pelo Django, sem backfill. Sem troca de stack/provedor.
+Os números finais de verificação são registrados na retomada após a execução.
+
+Playwright local: gestão fechou **21 itens/R$ 840**, separando **1/R$ 40**, com
+checkbox e confirmação por teclado. Profissional viu o mesmo demonstrativo sem
+botão de fechar nem autoria da gestão. Cinco registros tardios e um alerta posterior
+mantiveram histórico R$ 840/R$ 40; conferência atual mostrou R$ 800/R$ 280 e cinco
+itens fora do fechamento. Paginação 25+2, lançamento sem ciclo e negação de acesso à
+gestão exercitados. Desktop 1440 e celular 390 sem overflow; capturas inspecionadas.
+Relógio do backend de QA fixado em 20/01/2027 às 18h exclusivamente para dados
+sintéticos; não há esse bypass no projeto. Console: apenas 403 esperados antes do
+login e da tentativa de profissional na gestão. Sem cobertura percentual ou revisão
+independente; testes frontend de helpers não substituem testes de componente.
+
+Publicação futura requer backup/restauração confirmados, revisão da migração
+`patients/0015`, backend com migração antes do frontend e concessão administrativa
+das permissões apropriadas. Não aplicar rollback destrutivo das tabelas com histórico;
+se necessário, restringir a funcionalidade preservando os dados. Nenhum push/deploy
+ou acesso ao banco/provedor remoto foi executado nesta etapa.
 
 ## Calendário confirmado
 
@@ -107,7 +214,7 @@ este calendário não as determina nem atesta validade fiscal.
 
 ## Critérios de aceite do futuro módulo
 
-### Primeiro incremento integrado: conclusão e lançamento de remuneração
+### Histórico do primeiro incremento integrado: conclusão e lançamento de remuneração
 
 Escopo aprovado: declaração inicial pela própria profissional, autoria/histórico,
 lançamento único pelo valor histórico e referência do período. Ainda sem fechar

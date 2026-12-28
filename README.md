@@ -32,12 +32,17 @@ real continuam pendentes. Veja [ativação e limites](docs/asaas.md).
 Calendário financeiro acordado: **corte dia 20 às 17h, em Brasília**, atendimentos
 concluídos depois entram no fechamento seguinte; nota até o dia 20 do fechamento e
 repasse previsto no dia 5 seguinte, mediante aprovação. Primeiro ciclo: 01–20/01/2027.
-[Regras e procedimento](docs/repasses.md) documentados; fechamento, notas e
-transferências automáticas ainda não implementados. Conclusão auditável e lançamento
+[Regras e procedimento](docs/repasses.md) documentados; notas e
+transferências ainda não implementadas. Conclusão auditável e lançamento
 único de remuneração integrados localmente: término declarado pela profissional,
 autoria, registro separado e valor histórico. Lançamentos são provisórios ou de
 revisão, nunca saldo liberado. Requer migração `patients/0014` e frontend atualizado;
 sem publicação ou aplicação no banco hospedado nesta etapa.
+Fechamento mensal **manual** e extrato implementados localmente, com nova migração
+`patients/0015`: gestão autorizada em `/gestao/financeiro` e extrato próprio em
+`/profissional/financeiro`. Pendências ficam separadas no ciclo original; histórico
+fechado não é saldo liberado nem transferência. Exige permissões financeiras
+específicas, descritas no [contrato e aceite](docs/repasses.md#fechamento-manual-e-extrato--contrato-implementado).
 
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
 
@@ -268,7 +273,7 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 - Profissional: **R$ 40 por atendimento concluído**.
 - Plataforma: **R$ 60 antes de taxas e impostos**.
 - Plataforma recebe o pagamento; repasse **mensal no dia 5**, mediante nota fiscal aprovada, com envio solicitado até o dia 20.
-- A relação entre mês atendido, prazo da nota e mês do repasse ainda precisa ser definida. Não implementamos um calendário presumido ou split imediato.
+- Calendário financeiro e primeiro ciclo estão definidos em [repasses](docs/repasses.md); não usar split imediato. Notas atrasadas/rejeitadas, dias não úteis e ajustes permanecem sem política de regularização.
 
 ## Próximas entregas
 

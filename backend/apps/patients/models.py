@@ -388,7 +388,7 @@ class ConsultationCompletion(models.Model):
 
 
 class RemunerationPeriod(models.Model):
-    """Referência do ciclo; fechamento operacional é incremento posterior."""
+    """Referência do ciclo; encerramento auditável em RemunerationClosure."""
 
     professional = models.ForeignKey('professionals.Professional', on_delete=models.PROTECT)
     starts_at = models.DateTimeField(editable=False)
@@ -399,6 +399,10 @@ class RemunerationPeriod(models.Model):
     closed_at = models.DateTimeField(null=True, editable=False)
 
     class Meta:
+        permissions = [
+            ('view_remuneration_finance', 'Pode consultar demonstrativos financeiros'),
+            ('close_remuneration_period', 'Pode encerrar períodos de remuneração'),
+        ]
         constraints = [
             models.UniqueConstraint(fields=['professional', 'ends_at'],
                                     name='unique_professional_remuneration_period'),
@@ -445,3 +449,29 @@ class RemunerationEntry(models.Model):
                 | (~models.Q(review_reason='before_calendar') & models.Q(period__isnull=False))
             ), name='remuneration_requires_matching_period'),
         ]
+
+
+class RemunerationClosure(models.Model):
+    """Snapshot de conferência, não saldo liberado. Sem edição ou exclusão na API."""
+
+    period = models.OneToOneField(RemunerationPeriod, on_delete=models.PROTECT,
+                                  related_name='closure')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    included_count = models.PositiveIntegerField(editable=False)
+    included_cents = models.PositiveBigIntegerField(editable=False)
+    blocked_count = models.PositiveIntegerField(editable=False)
+    blocked_cents = models.PositiveBigIntegerField(editable=False)
+
+
+class RemunerationClosingItem(models.Model):
+    closure = models.ForeignKey(RemunerationClosure, on_delete=models.PROTECT, related_name='items')
+    entry = models.OneToOneField(RemunerationEntry, on_delete=models.PROTECT,
+                                related_name='closing_item')
+    amount_cents = models.PositiveIntegerField(editable=False)
+    reason = models.CharField(max_length=24, blank=True, editable=False)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(reason__in=[
+            '', 'late_recording', 'financial_alert', 'before_calendar',
+        ]), name='closing_item_valid_reason')]

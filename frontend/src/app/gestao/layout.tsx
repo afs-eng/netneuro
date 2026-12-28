@@ -11,6 +11,7 @@ export default function ManagementLayout({ children }: { children: ReactNode }) 
         <span className="border-l border-border pl-3 text-sm font-medium">Gestão</span>
         <span className="ml-auto text-xs text-muted-foreground">Ambiente de testes</span>
         <nav aria-label="Seções da gestão" className="flex w-full flex-wrap gap-4 text-sm font-medium">
+          <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href="/gestao/financeiro">Financeiro</Link>
           <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href="/gestao">Revisão profissional</Link>
           <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href="/gestao/emails">Monitor de e-mails</Link>
           <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href="/gestao/consultas">Consultas pendentes</Link>

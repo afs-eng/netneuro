@@ -26,6 +26,7 @@ Carregue as skills locais relevantes antes de tarefas especializadas:
 - `netneuro-django-api`: modelos, autenticação, permissões e endpoints.
 - `netneuro-nextjs`: frontend, integração, renderização e metadados.
 - `netneuro-ui`: componentes, formulários, responsividade e acessibilidade.
+- `netneuro-layout`: briefing de produto para layout, mapa de telas, jornadas, estados e limites por público; não autoriza implementar capacidades pendentes.
 - `netneuro-testing`: testes automatizados e exploração com Playwright.
 - `netneuro-security`: dados sensíveis, arquivos, autenticação e revisão de segurança.
 - `netneuro-differential-review`: revisão de segurança de diffs/commits e impacto nos consumidores.
