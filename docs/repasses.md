@@ -11,10 +11,87 @@ roteiro. Sandbox não comprova movimentação real.
 **Implementado localmente:** cálculo do calendário, conclusão declarada auditável e
 lançamento único com valor histórico, integrado ao desfecho da consulta. A referência
 de período não é um fechamento; o lançamento provisório/de revisão não é saldo
-liberado. O fechamento exige também `patients/0015`; esta migração foi aplicada
-somente ao PostgreSQL descartável de QA, sem publicação ou migração remota pelo agente.
-O usuário havia fornecido evidência anterior de aplicação de `0014` no Render;
-isso não comprova homologação deste incremento.
+liberado. O fechamento exige também `patients/0015`. Logs fornecidos pelo usuário
+confirmam build e aplicação de `0014`/`0015` no Render; o agente não fez acesso ou
+migração remota. Isso não comprova frontend atualizado, permissões atribuídas ou
+aceite funcional hospedado. R2 e upload/revisão de notas estão pausados por pedido
+posterior do usuário; nenhuma dependência/conta de arquivos foi configurada.
+
+## Filtros e resumo de leitura — incremento de 28/12/2026
+
+Implementado localmente sobre a API existente, sem migrações, novas dependências,
+documentos, transferências ou alteração do fechamento. Django continua calculando
+os valores e impondo o escopo por usuário; frontend apenas apresenta a resposta.
+
+- Listas aceitam `cycle=AAAA-MM`, desde 2027: **mês do corte** do dia 20 às 17h em
+  Brasília, não intervalo do mês civil. O filtro não altera a atribuição de ciclo.
+- `status=open|closed|review` ou vazio. `review` significa **períodos com pelo menos
+  um lançamento atualmente em revisão**, inclusive períodos já encerrados. Não é
+  estado de pagamento nem filtro apenas dos itens bloqueados: o resumo considera
+  todos os lançamentos dos períodos encontrados.
+- Só a gestão aceita `search` (nome público ou CRP, até 150 caracteres) e
+  `professional` (ID exato). Filtros são combinados por interseção. A profissional
+  continua restrita ao próprio titular, mesmo com perfil pendente/suspenso; parâmetros
+  de busca global/seleção de outro titular são rejeitados no endpoint próprio.
+- Parâmetros desconhecidos, repetidos ou inválidos retornam 400, sem fallback para
+  listagem irrestrita. `page` deve ser inteiro positivo. IDs de detalhe mantêm sua
+  autorização própria: os filtros de lista não mudam quais detalhes podem ser lidos
+  nem influenciam a confirmação do fechamento.
+- `summary` contém `period_count`, `open_count`, `closed_count`,
+  `review_period_count`, `current_totals`, `historical_totals`,
+  `outside_closure_count`, `outside_closure_cents`, `closed_without_snapshot_count`
+  e `payment_state: "not_released"`. Contagem de revisão pode sobrepor abertos e
+  encerrados; não somar como uma terceira categoria exclusiva.
+- Totais atuais em centavos cobrem **todas as páginas do filtro**, com os mesmos
+  impedimentos do detalhe: revisão inicial, estado da consulta/pagamento, recibos em
+  revisão e alertas Asaas. `Exists` evita multiplicar valores por recibos repetidos.
+  Valores iguais de atendimentos diferentes também não são deduplicados.
+- Totais históricos somam apenas snapshots dos períodos filtrados; lançamentos
+  tardios aparecem no total atual e no contador fora do fechamento, sem reescrever
+  snapshots. Encerramentos sem snapshot são contabilizados à parte, sem inventar
+  valores históricos. Lançamentos sem ciclo ficam fora do resumo; a faixa própria
+  desses lançamentos continua visível com aviso de que não acompanha os filtros.
+- Leituras podem mudar com novas operações; o resumo não promete reserva de valores
+  ou snapshot transacional único de todas as consultas agregadas. Fechar continua
+  exigindo conferência/revalidação transacional própria.
+- Tela tem aplicar/limpar filtros, estado vazio e distinção entre filtros digitados
+  e aplicados. Alterar filtro reinicia a primeira página; abrir detalhe e voltar
+  preserva filtros e página da lista. Requisições obsoletas são canceladas e resultados
+  de outro filtro/página não aparecem como atuais. Sem localStorage ou URL pública.
+- Publicar backend antes do frontend. Backend antigo não conhece os novos filtros;
+  frontend não inventa totais quando `summary` não existe. Sem habilitar produção,
+  permissões novas ou movimentar dinheiro por este incremento.
+
+### Critérios e verificação dos filtros
+
+| ID | Dado / Quando / Então | Evidência |
+| --- | --- | --- |
+| FIL-01 | Gestão busca por nome/CRP/ID e ciclo, então recebe só a interseção | API com duas profissionais e dois ciclos |
+| FIL-02 | Período fechado recebe alerta, então aparece em revisão sem mudar snapshot | API e navegador: histórico R$ 840/R$ 40, atual R$ 800/R$ 80 |
+| FIL-03 | Resultado tem várias páginas/recibos, então o resumo é global e não duplica centavos | API com 26 períodos e dois recibos; navegador 27 períodos, páginas 25+2 |
+| FIL-04 | Usuário tenta ampliar titular ou enviar filtro inválido/repetido, então recebe 400/403/404 conforme operação | API própria/gestão e autorização existente |
+| FIL-05 | Usuário aplica/limpa filtro, abre detalhe/volta, então preserva seleção coerente e informa vazio | Helpers frontend e Playwright desktop/celular/teclado |
+
+RED observado: 7 testes API falharam com filtros ignorados/sem resumo e teste de
+frontend falhou por helper ausente. GREEN: **407 testes PostgreSQL aprovados**;
+SQLite **384 aprovados/23 pulados**. **53 testes frontend aprovados**, incluindo
+codificação/escopo dos filtros e paginação. Ruff, migrações sem divergência, lint,
+typecheck e build aprovados. Testes usam configuração isolada que não carrega `.env`;
+PostgreSQL 17 descartável em loopback. Nenhum provedor ou banco remoto consultado.
+Na reconferência final, executar build e testes SSR simultaneamente causou 20
+falhas por disputa dos artefatos; após terminar o build, os 53 testes passaram.
+Execute build antes dos testes SSR, nunca em paralelo sobre a mesma saída.
+
+Playwright local com backend real/dados sintéticos: gestão busca “Equipe” + janeiro,
+recebe 27 períodos e resumo R$ 1.040 sem impedimento/R$ 40 em revisão, igual nas duas
+páginas. Abrir detalhe/voltar preserva página 2 e filtros. Revisão atual reduz para
+um período e reinicia página; busca vazia, limpeza e aplicação por Enter verificadas.
+Encerrado com alerta posterior distingue histórico/atual. Profissional vê só seu
+resumo/ciclo/situação, sem campo de busca global. Desktop 1440 e celular 390 sem
+overflow, capturas inspecionadas; único erro de console observado foi 403 esperado
+de sessão anônima. QA fixa relógio somente em script externo de dados fictícios;
+nada disso habilita execução real. Sem cobertura percentual, testes automatizados
+de componente ou revisão independente; não afirmar auditoria de acessibilidade.
 
 ## Fechamento manual e extrato — contrato implementado
 

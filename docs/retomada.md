@@ -1,8 +1,53 @@
 # Ponto de retomada — NetNeuro
 
-Atualizado em 27/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
+Atualizado em 28/12/2026. Este é um resumo de continuidade, não autorização para implementar tudo, consultar pessoas reais, migrar dados ou publicar. Reconfira o Git e os arquivos antes de agir.
 
 ## Objetivo ativo
+
+### Filtros e resumo financeiro — incremento local de 28/12
+
+Usuário pausou cadastro do R2 e upload/revisão fiscal e autorizou o incremento
+recomendado de filtros/resumo. Implementados busca de gestão por nome público/CRP,
+filtro exato de profissional na API, ciclo AAAA-MM pelo corte e situação aberto/
+encerrado/com revisão atual. Filtros do endpoint próprio não permitem ampliar o
+titular. Query inválida/desconhecida/repetida retorna 400. Resumo cobre todas as
+páginas, soma centavos sem multiplicar recibos e distingue histórico fechado de
+conferência atual; revisão pode existir em aberto ou encerrado. Lançamentos tardios,
+sem ciclo e encerramentos sem snapshot não viram saldo liberado ou crédito presumido.
+
+Frontend aplica/limpa filtros; preserva página/filtros ao voltar do detalhe e reinicia
+na mudança do filtro. Descartes de requisições obsoletas mantidos; sem localStorage,
+novas dependências, migrações, alteração do fechamento, anexos ou transferências.
+Contrato/aceite em `docs/repasses.md`, código em `remuneration_reporting.py`,
+`remuneration_views.py` e `remuneration-panel.tsx`.
+
+Verificação: RED API/helpers observado, depois 407 testes PostgreSQL aprovados,
+SQLite 384 aprovados/23 pulados; 53 testes frontend aprovados. Ruff, migrações,
+lint, typecheck e build aprovados. Playwright desktop 1440/celular 390: busca + ciclo,
+paginação 25+2 com resumo global inalterado, detalhe/volta, revisão atual, limpeza,
+vazio, aplicação por Enter e próprio extrato isolado; sem overflow, capturas
+inspecionadas. Sem cobertura percentual, testes de componente ou revisão independente.
+Somente PostgreSQL descartável/dados fictícios/serviços em loopback; sem acesso remoto.
+Reconferência final: build e testes SSR em paralelo disputaram artefatos (20 falhas);
+reexecução após o build aprovou os 53 testes. Não executar essas etapas simultaneamente.
+
+Log do operador anterior a esta etapa confirma **build + `patients/0015` OK no
+Render**, além da evidência anterior de `0014`. Não comprova frontend, permissões
+ou aceite funcional hospedado. Documentação anterior abaixo descreve o momento da
+entrega inicial. Nenhum commit/push/deploy feito pelo agente neste incremento.
+
+R2/notas permanecem pausados, sem conta/credenciais/dependências de storage. Aceites
+de termos/privacidade, proteção distribuída contra abuso e correção auditada do
+desfecho continuam pendentes; este pedido não definiu textos legais nem novas regras
+financeiras. Beneficiários e repasses também não foram implementados.
+
+Autorrevisão: precisão 4/5 (407 testes PostgreSQL, sem revisão independente),
+completude 4/5 (filtros/resumo/isolamento cobertos, sem cobertura percentual), clareza
+4/5 (histórico/atual e contagem sobreposta explicitados; aceite do operador pendente),
+acionabilidade 4/5 (integração sem migração, ainda sem aceite hospedado), concisão
+4/5 (módulo de relatório separado e componente reutilizado; documentação histórica
+extensa). Média 4,0/5. Melhorias: testes automatizados de interação, revisão
+independente e aceite hospedado do operador; não presumir concordância com as notas.
 
 ### Fechamento mensal manual e extrato — implementados localmente
 

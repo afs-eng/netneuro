@@ -4,6 +4,7 @@ export type Period = {
   id: number; professional_id: number; professional_name: string
   starts_at: string; start_inclusive: boolean; ends_at: string; closed_at: string | null
   invoice_deadline_at: string; expected_payment_date: string; closure: Closure | null
+  has_current_review?: boolean
 }
 export type Entry = {
   id: number; consultation_id: number; ended_at: string; recorded_at: string
@@ -12,7 +13,13 @@ export type Entry = {
   closing_amount_cents: number | null
 }
 type Pagination = { page: number; pages: number; count: number }
-export type PeriodList = Pagination & { results: Period[]; unallocated_count: number; unallocated_cents: number }
+export type PeriodFilters = { search: string; cycle: string; status: '' | 'open' | 'closed' | 'review' }
+export type FinanceSummary = {
+  period_count: number; open_count: number; closed_count: number; review_period_count: number
+  current_totals: Totals; historical_totals: Totals; outside_closure_count: number
+  outside_closure_cents: number; closed_without_snapshot_count: number; payment_state: 'not_released'
+}
+export type PeriodList = Pagination & { results: Period[]; unallocated_count: number; unallocated_cents: number; summary: FinanceSummary }
 export type Statement = Pagination & {
   period: Period | null; closure: Closure | null; current_totals: Totals
   payment_state: 'not_released'; outside_closure_count: number; results: Entry[]
@@ -29,4 +36,12 @@ export function reasonLabel(reason: string) {
   return ({ financial_alert: 'Alerta financeiro — requer revisão', late_recording: 'Registrado após o fechamento — regularização pendente',
     before_calendar: 'Anterior ao calendário de 2027 — sem ciclo' } as Record<string, string>)[reason]
     ?? (reason ? 'Pendência financeira — consulte a gestão' : 'Sem impedimento identificado na conferência atual')
+}
+
+export function periodListQuery(filters: PeriodFilters, page: number, management: boolean) {
+  const query = new URLSearchParams({ page: String(page) })
+  if (management && filters.search.trim()) query.set('search', filters.search.trim())
+  if (filters.cycle) query.set('cycle', filters.cycle)
+  if (filters.status) query.set('status', filters.status)
+  return query.toString()
 }

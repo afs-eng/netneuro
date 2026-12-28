@@ -26,7 +26,7 @@ Aceite funcional do cliente individual hospedado ainda pendente; veja o
 No Render, manter `DJANGO_DEBUG=false`.
 Preserva PayPal; não envia repasses. Webhook autenticado, conciliação por comando e
 tratamento conservador de estornos implementados localmente; ativação/validação do
-webhook hospedado pendentes. Cadastro de chaves, financeiro, notas e uso com dinheiro
+webhook hospedado pendentes. Cadastro de chaves, notas, transferências e uso com dinheiro
 real continuam pendentes. Veja [ativação e limites](docs/asaas.md).
 
 Calendário financeiro acordado: **corte dia 20 às 17h, em Brasília**, atendimentos
@@ -36,13 +36,17 @@ repasse previsto no dia 5 seguinte, mediante aprovação. Primeiro ciclo: 01–2
 transferências ainda não implementadas. Conclusão auditável e lançamento
 único de remuneração integrados localmente: término declarado pela profissional,
 autoria, registro separado e valor histórico. Lançamentos são provisórios ou de
-revisão, nunca saldo liberado. Requer migração `patients/0014` e frontend atualizado;
-sem publicação ou aplicação no banco hospedado nesta etapa.
+revisão, nunca saldo liberado. Requer migração `patients/0014` e frontend atualizado.
 Fechamento mensal **manual** e extrato implementados localmente, com nova migração
 `patients/0015`: gestão autorizada em `/gestao/financeiro` e extrato próprio em
 `/profissional/financeiro`. Pendências ficam separadas no ciclo original; histórico
 fechado não é saldo liberado nem transferência. Exige permissões financeiras
 específicas, descritas no [contrato e aceite](docs/repasses.md#fechamento-manual-e-extrato--contrato-implementado).
+Logs fornecidos pelo operador confirmam build do backend e aplicação de `0014` e
+`0015` no Render; não comprovam frontend atualizado, permissões concedidas ou aceite
+funcional hospedado. O novo incremento local adiciona filtros por profissional,
+ciclo/situação e resumo de todas as páginas, sem nova migração. R2 e upload de notas
+estão pausados a pedido do operador; não há armazenamento fiscal habilitado.
 
 O primeiro [vínculo de acompanhamento adulto](docs/care-relationships.md) possui solicitação, aceite e encerramento com histórico nas áreas do paciente e da profissional. Não é prontuário nem reserva de consulta; requer novas migrações em desenvolvimento. Menores continuam sem ativação clínica.
 
@@ -269,7 +273,7 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 ## Regras comerciais registradas
 
 - Consulta inicial: **R$ 100**.
-- Cada profissional escolhe a duração de **50 a 60 minutos** e o intervalo de **15 a 30 minutos**. Na futura reserva, o intervalo deverá ser protegido contra novos agendamentos; essa proteção ainda não está implementada.
+- Cada profissional escolhe a duração de **50 a 60 minutos** e o intervalo de **15 a 30 minutos**. A reserva preserva duração/intervalo e protege sobreposições; o bloco completo precisa caber na faixa configurada.
 - Profissional: **R$ 40 por atendimento concluído**.
 - Plataforma: **R$ 60 antes de taxas e impostos**.
 - Plataforma recebe o pagamento; repasse **mensal no dia 5**, mediante nota fiscal aprovada, com envio solicitado até o dia 20.
@@ -278,12 +282,12 @@ O usuário local do PostgreSQL pode criar o banco de testes. Não execute testes
 ## Próximas entregas
 
 1. Validar entrega externa de e-mails, completar consentimentos e proteção distribuída contra abuso.
-2. Edição e revisão inicial dos perfis profissionais implementadas, com proteção contra sobrescrita de versões antigas. Histórico detalhado de revisões e notificações ainda pendentes.
-3. Preferências, rotina semanal, exceções por data e consulta pública dos horários calculados implementadas. Pendentes: reservas transacionais, bloqueio de sobreposição incluindo intervalos, expiração e confirmação após pagamento; mudanças de disponibilidade não devem cancelar atendimentos confirmados.
-4. Pix/cartão por provedor compatível com recebimento pela plataforma e repasse mensal, webhooks idempotentes e conciliação.
+2. Edição e revisão profissional com histórico implementadas; aceite operacional e notificações de revisão continuam como próximos itens de avaliação.
+3. Preferências, rotina semanal, exceções, calendário público, reservas transacionais, proteção de intervalos, expiração e confirmação após pagamento de teste implementados. Ampliar o aceite hospedado sem modificar consultas confirmadas por alterações de disponibilidade.
+4. Preservar Pix Asaas e PayPal Sandbox existentes; contratação, habilitação Live e repasses continuam pendentes, sem operação com dinheiro real.
 5. WhatsApp Business oficial, com consentimento e mensagens sem conteúdo clínico.
 6. Videochamada integrada e autenticada, por exemplo LiveKit, com salas privadas e tokens temporários. Provedor ainda não integrado.
-7. Notas fiscais em armazenamento privado, revisão e fechamento mensal.
+7. Fechamento mensal manual/extrato implementados; notas fiscais e revisão privada pausadas até retomar armazenamento. Beneficiário e transferência permanecem pendentes.
 8. Prontuário com acesso clínico restrito, auditoria, backups, criptografia e políticas de retenção. Revisão de LGPD e das normas profissionais antes de operar.
 
 Para produção também serão necessários HTTPS, gestão de segredos, storage privado, monitoramento, revisão de segurança e implantação apropriada (não `runserver`). A configuração recusa chave de desenvolvimento em modo de produção. O proxy reverso e os cookies/CSRF do fluxo de login deverão ser configurados e testados no ambiente de destino antes de liberar contas com dados reais.

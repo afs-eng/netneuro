@@ -17,6 +17,7 @@ from config.parsers import BoundedJSONParser
 from . import remuneration_closing as closing
 from .care_views import IsProfessional
 from .models import RemunerationPeriod
+from .remuneration_reporting import filtered_periods, period_summary, read_filters
 from .serializers import StrictInputSerializer
 
 
@@ -47,7 +48,7 @@ def period_output(period, management=False):
     }
     if snapshot is not None and management:
         snapshot['actor_id'] = closure.actor_id
-    return {
+    result = {
         'id': period.pk, 'professional_id': period.professional_id,
         'professional_name': period.professional.display_name,
         'starts_at': period.starts_at, 'start_inclusive': period.start_inclusive,
@@ -55,6 +56,9 @@ def period_output(period, management=False):
         'invoice_deadline_at': period.invoice_deadline_at,
         'expected_payment_date': period.expected_payment_date, 'closure': snapshot,
     }
+    if hasattr(period, 'has_current_review'):
+        result['has_current_review'] = period.has_current_review
+    return result
 
 
 def totals(entries):
@@ -92,7 +96,10 @@ class RemunerationList(APIView):
         return rows.order_by('-ends_at', 'pk')
 
     def get(self, request):
-        page, data = paginate(self.periods(request), request)
+        filters = read_filters(request.query_params, self.management)
+        periods = filtered_periods(self.periods(request), filters)
+        page, data = paginate(periods, request)
+        data['summary'] = period_summary(periods)
         data['results'] = [period_output(row, self.management) for row in page]
         data['unallocated_count'], data['unallocated_cents'] = 0, 0
         if not self.management:
