@@ -4,6 +4,35 @@ Atualizado em 28/12/2026. Este é um resumo de continuidade, não autorização 
 
 ## Objetivo ativo
 
+### Termos e privacidade — preparação documental de 28/12
+
+Após o diagnóstico, usuário autorizou o próximo incremento e escolheu explicitamente:
+**rascunhos para revisão** e, quando existirem textos aprovados, **aviso sem bloquear**
+contas sem manifestação. Criados `docs/legal/termos-rascunho.md`,
+`docs/legal/privacidade-rascunho.md` e `docs/legal/README.md` com pendências de aprovação,
+proposta técnica e critérios ACE-01 a ACE-10. São documentos internos sem vigência;
+não são parecer jurídico, textos aceitos ou autorização para operar com dados reais.
+
+Não houve implementação de modelos, migrações, endpoints ou aviso na interface.
+Não publicar rascunhos nem exigir aceite deles. A próxima etapa técnica depende de
+textos aprovados, identificação da pessoa jurídica/canais, finalidades/bases legais,
+retenção e definição das condições profissionais. O aviso aprovado não bloqueará
+cadastro, login, novas reservas ou acesso já autorizado; não afrouxará outras permissões.
+Ciência de privacidade não será consentimento genérico. Política das reservas continua
+separada. Contas antigas não receberão aceite retroativo.
+
+Verificação desta etapa: leitura local de modelos/documentação e revisão documental;
+`git diff --check` na entrega. Sem novos testes de aplicação, serviços, consulta
+externa, acesso a dados reais, commit, push ou deploy. R2/notas continuam pausados.
+
+Autorrevisão documental: precisão 4/5 (texto não validado juridicamente), completude
+4/5 (rascunhos e critérios entregues; dados institucionais/decisões pendentes), clareza
+4/5 (estado sem vigência explícito; texto ainda exige revisão do operador),
+acionabilidade 4/5 (checklist e critérios definidos, implementação não iniciada),
+concisão 4/5 (limites repetidos intencionalmente para evitar publicação equivocada).
+Média 4,0/5; melhorias: aprovação jurídica, definição operacional e posterior teste
+do fluxo técnico. Não presumir concordância do operador com esta autoavaliação.
+
 ### Filtros e resumo financeiro — incremento local de 28/12
 
 Usuário pausou cadastro do R2 e upload/revisão fiscal e autorizou o incremento

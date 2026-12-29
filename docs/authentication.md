@@ -2,6 +2,17 @@
 
 ## Escopo
 
+### Aceites versionados — preparação documental de 28/12/2026
+
+O operador escolheu rascunhos para revisão e aviso **sem bloquear** contas sem
+manifestação, quando houver documentos aprovados. Os [rascunhos e critérios](legal/README.md)
+separam concordância com termos, ciência de privacidade e consentimentos específicos.
+Não há textos aprovados/publicados, histórico de aceite, endpoints ou avisos de
+interface implementados por esta etapa. Não marcar contas antigas como aceitas,
+não usar `policy_version` das reservas como aceite geral e não exigir rascunhos no
+cadastro. A implementação técnica permanece pendente de aprovação dos documentos
+aplicáveis, públicos e condições profissionais.
+
 `/conta` é a interface de paciente; `/profissional` é a interface profissional. Ambas usam cadastro, login e logout reais. A API Django controla validação, criação e sessão; o Next.js encaminha as chamadas. A demonstração foi isolada em `/demonstracao`, sem acesso aos dados da conta. Nenhum token de sessão ou dado da conta é gravado em localStorage.
 
 O login usa e-mail único. A confirmação do endereço habilita recuperação e avisos, sem impedir o acesso de contas antigas. A aprovação profissional continua administrativa.
